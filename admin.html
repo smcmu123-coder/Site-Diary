@@ -3027,21 +3027,54 @@ function bindChips(d, arr){
 }
 function inviteForm(){
   const chosen = [];
-  modal(`<h3>Invite someone</h3><p class="lead">They'll get an email with a link to set up their account.</p>
+  modal(`<h3>Invite someone</h3><p class="lead">Fill in their details, then either make a link to send them by WhatsApp or text, or send them an invite email.</p>
     <div class="g2"><div class="f"><label>First name *</label><input class="in" data-k="first"></div>
       <div class="f"><label>Last name *</label><input class="in" data-k="last"></div></div>
     <div class="f"><label>Email *</label><input class="in" type="email" data-k="email"></div>
     <div class="f"><label>Role</label><select class="in" data-k="role">${rolesICanGive().map(r => `<option value="${r.key}" ${r.key === "site_manager" ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></div>
     <div class="f"><label>Jobs</label><div class="hint">Admin, Director / QS, Contracts Manager and Hire Controller see every job anyway.</div>${jobChips(chosen)}</div>
     <p class="err" hidden></p>
-    <div class="acts"><button class="btn ghost" data-no>Cancel</button><button class="btn" data-yes>Send invite</button></div>`, (d, close) => {
+    <div class="acts"><button class="btn ghost" data-no>Cancel</button><button class="btn line" data-yes>Send invite email</button><button class="btn" data-mklink>Create invite link</button></div>`, (d, close) => {
     bindChips(d, chosen);
     const v = k => d.querySelector(`[data-k="${k}"]`).value.trim();
     const err = t => { const e = d.querySelector(".err"); e.textContent = t; e.hidden = !t; };
     d.querySelector("[data-no]").onclick = close;
+    const check = () => {
+      if(!v("first") || !v("last")) return err("Add their first and last name."), false;
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email"))) return err("That email doesn't look right."), false;
+      return true;
+    };
+    const onRegister = async () => {
+      if(!chosen.length || !ON_REGISTER(v("role"))) return;
+      try{
+        await Promise.all([loadTeam(), loadAllocations()]);
+        const em = v("email").toLowerCase();
+        const person = staffPeople().find(x => x.user && String(x.email || "").toLowerCase() === em);
+        if(person) await syncLabourJobs(person, chosen);
+      }catch(e){}
+    };
+    /* no email: set the invite up, then hand back a link to send by WhatsApp or text */
+    d.querySelector("[data-mklink]").onclick = async () => {
+      if(!check()) return;
+      const btn = d.querySelector("[data-mklink]"); btn.disabled = true; btn.textContent = "Making the link…"; err("");
+      const base = { email:v("email"), redirect_to:location.origin + location.pathname.replace(/admin\.html$/, "") };
+      let first = null;
+      try{
+        await invoke(Object.assign({ action:"invite", full_name:v("first") + " " + v("last"), role_key:v("role"), job_ids:chosen,
+          send_email:false, no_email:true }, base));
+      }catch(e){ first = e; }   /* sending the email can fail with no email set up — the invite may still be made */
+      try{
+        const r = await invoke(Object.assign({ action:"link", app_url:new URL("./", location.href).href }, base));
+        if(!r.url) throw new Error("No link came back");
+        await onRegister();
+        close(); inviteLinkBox({ full_name:v("first") + " " + v("last"), email:v("email") }, r.url); route();
+      }catch(e){
+        btn.disabled = false; btn.textContent = "Create invite link";
+        err("Couldn't make the link — " + (e.message || words(e)) + (first ? " (setting up the invite said: " + (first.message || words(first)) + ")" : ""));
+      }
+    };
     d.querySelector("[data-yes]").onclick = async () => {
-      if(!v("first") || !v("last")) return err("Add their first and last name.");
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email"))) return err("That email doesn't look right.");
+      if(!check()) return;
       const btn = d.querySelector("[data-yes]"); btn.disabled = true; btn.textContent = "Sending…";
       try{
         const r = await invoke({ action:"invite", email:v("email"), full_name:v("first") + " " + v("last"), role_key:v("role"),
@@ -3056,7 +3089,7 @@ function inviteForm(){
           }catch(e){ toast("Invite sent — add them to the labour register from the job if they don't show in the diary"); }
         }
         route();
-      }catch(e){ btn.disabled = false; btn.textContent = "Send invite"; err(e.message); }
+      }catch(e){ btn.disabled = false; btn.textContent = "Send invite email"; err(e.message); }
     };
   });
 }
