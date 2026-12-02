@@ -3057,14 +3057,15 @@ function inviteForm(){
     d.querySelector("[data-mklink]").onclick = async () => {
       if(!check()) return;
       const btn = d.querySelector("[data-mklink]"); btn.disabled = true; btn.textContent = "Making the link…"; err("");
-      const base = { email:v("email"), redirect_to:location.origin + location.pathname.replace(/admin\.html$/, "") };
-      let first = null;
+      const base = { email:v("email"), redirect_to:location.origin + location.pathname.replace(/admin\.html$/, ""), app_url:new URL("./", location.href).href };
+      let first = null, made = "";
       /* the invite is only recorded once its email step finishes, and a slow mail
          server times that out about half the time — so try it up to three times */
       for(let i = 0; i < 3; i++){
         try{
-          await invoke(Object.assign({ action:"invite", full_name:v("first") + " " + v("last"), role_key:v("role"), job_ids:chosen,
+          const r0 = await invoke(Object.assign({ action:"invite", full_name:v("first") + " " + v("last"), role_key:v("role"), job_ids:chosen,
             send_email:false, no_email:true }, base));
+          made = r0.url || "";          /* the updated helper hands the link straight back */
           first = null; break;
         }catch(e){
           first = e;
@@ -3073,7 +3074,7 @@ function inviteForm(){
         }
       }
       try{
-        const r = await invoke(Object.assign({ action:"link", app_url:new URL("./", location.href).href }, base));
+        const r = made ? { url:made } : await invoke(Object.assign({ action:"link" }, base));
         if(!r.url) throw new Error("No link came back");
         await onRegister();
         close(); inviteLinkBox({ full_name:v("first") + " " + v("last"), email:v("email") }, r.url); route();
