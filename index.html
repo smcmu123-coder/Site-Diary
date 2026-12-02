@@ -110,6 +110,8 @@ input,select,textarea{font:inherit;color:inherit}
 html[data-theme="dark"] :focus-visible{outline-color:var(--green-600)}
 .app{max-width:560px;margin:0 auto;min-height:100vh;
   padding:0 16px calc(104px + env(safe-area-inset-bottom));
+  /* clear of the status bar, plus room for the blur newer iPhones put across the top */
+  padding-top:calc(env(safe-area-inset-top) + 26px);
   padding-left:max(16px, env(safe-area-inset-left));
   padding-right:max(16px, env(safe-area-inset-right));
   background:var(--paper);overflow-x:clip}
@@ -126,7 +128,7 @@ html[data-theme="dark"] :focus-visible{outline-color:var(--green-600)}
 /* iPad: more room, bigger type, cards side by side. Same code, one layout. */
 @media(min-width:760px){
   body{background:var(--canvas)}
-  .app{max-width:760px;padding:0 34px 120px;box-shadow:0 0 0 1px var(--line);
+  .app{max-width:760px;padding:0 34px 120px;padding-top:calc(env(safe-area-inset-top) + 26px);box-shadow:0 0 0 1px var(--line);
     background:var(--paper)}
   h1.greet{font-size:34px}
   .sub{font-size:15px;margin-bottom:26px}
@@ -169,7 +171,7 @@ html[data-theme="dark"] :focus-visible{outline-color:var(--green-600)}
 
 /* header */
 .top{display:flex;align-items:center;justify-content:space-between;
-  padding:calc(14px + env(safe-area-inset-top)) 0 2px}
+  padding:4px 0 2px}
 .top .chip{background:var(--canvas);border-radius:999px;padding:8px 14px;font-size:13px;
   font-weight:640;color:var(--ink-2)}
 h1.greet{text-align:center;font-size:28px;font-weight:640;letter-spacing:-.03em;margin:14px 0 2px}
@@ -708,7 +710,7 @@ body.isdemo .app{padding-top:76px}
 .jobopt.addjob .n b{color:var(--green-700)}
 
 /* ---------------------------------------------------------- home screen -- */
-.hm .hd{padding:calc(10px + env(safe-area-inset-top)) 0 var(--s5)}
+.hm .hd{padding:0 0 var(--s5)}
 .hm .hd-top{display:flex;align-items:flex-end;gap:var(--s2);padding:0 var(--s5) var(--s5)}
 .hm .hd-top > div:first-child{flex:1;min-width:0}
 .hm .over{font-size:var(--t-over);font-weight:var(--w-bold);letter-spacing:.1em;
@@ -2104,7 +2106,7 @@ html{ overscroll-behavior-y:none }
 const FEATURES = {
   calendar:   false,   /* Calendar tab: appointments and the planner */
   deliveries: false,   /* Deliveries and running totals */
-  delays:     false,   /* Delays summary (still recorded in the diary) */
+  delays:     true,    /* Delays tracker, built from the diaries */
   leave:      false,   /* Time off */
   dayworks:   false,   /* Dayworks sheets (still recorded in the diary) */
   rams:       false    /* RAMS upload and sign-off */
@@ -2125,7 +2127,7 @@ function viewAllowed(name){ return !FEATURE_VIEWS[name] || featureOn(FEATURE_VIE
 /* Bumped whenever the file is rebuilt, so it is possible to tell at a glance
    on the settings screen whether a device is running the latest copy or a
    cached one. */
-const APP_BUILD = "2026-11-25-rams";
+const APP_BUILD = "2026-12-02-feedback";
 
 const LOGO = "data:image/png;base64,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";
 
@@ -3422,8 +3424,9 @@ function dayTasks(date){
       { kind:"form", form:"havs", date }, havsRec);
   }
 
-  const briefFrom = firstUsed("briefing");
-  if(briefFrom && date >= briefFrom){
+  /* a daily must from day one. It is one record per job per day, so whoever
+     on the job does it, it shows done for everyone */
+  {
     const r = dailyRecordFor("briefing", date);
     add("briefing", "Daily Activities Briefing", "Activities, hazards, attendees",
       isDone(r), { kind:"form", form:"briefing", date }, r);
@@ -3483,8 +3486,7 @@ function dayOutstanding(date){
   if(!diary || diary.status!=="submitted")
     out.push({ name:"Site Diary", form:"diary" });
 
-  const briefFrom = firstUsed("briefing");
-  if(briefFrom && date >= briefFrom){
+  {
     const brief = dailyRecordFor("briefing", date);
     if(!brief || brief.status!=="submitted")
       out.push({ name:"Daily Activities Briefing", form:"briefing" });
@@ -4777,6 +4779,8 @@ function printDefectReport(plantId){
       <tr><th>Model</th><td>${esc(m.model||"—")}</td></tr>
       <tr><th>Type</th><td>${esc(m.type||"Excavator")}</td></tr>
       <tr><th>Site</th><td>${esc(DB.job)}</td></tr>
+      ${jobInfo().address ? `<tr><th>Site address</th><td>${esc(jobInfo().address)}</td></tr>` : ""}
+      ${jobInfo().w3w ? `<tr><th>what3words</th><td>${esc(jobInfo().w3w)}</td></tr>` : ""}
       <tr><th>Reported by</th><td>${esc(df.items[0].reportedBy||c.user.name)}</td></tr>
       <tr><th>Longest outstanding</th><td>Reported ${ageText(df.oldest)}</td></tr>
       ${(c.fitter&&c.fitter.name)?`<tr><th>Fleet engineer</th><td>${esc(c.fitter.name)}</td></tr>`:""}
@@ -4815,6 +4819,8 @@ function defectReportText(m, df){
   lines.push("Plant defect — " + (m.item||"machine") + (m.fleetNo ? " ("+m.fleetNo+")" : ""));
   lines.push("");
   lines.push("Site: " + DB.job);
+  if(jobInfo().address) lines.push("Site address: " + jobInfo().address);
+  if(jobInfo().w3w) lines.push("what3words: " + jobInfo().w3w);
   if(m.model) lines.push("Model: " + m.model);
   lines.push("Type: " + (m.type||"Excavator"));
   lines.push("Reported by: " + (df.items[0].reportedBy || cfg().user.name));
@@ -4852,6 +4858,8 @@ async function defectReportPdf(plantId){
   doc.pair("Model", m.model || "—");
   doc.pair("Type", m.type || "Excavator");
   doc.pair("Site", DB.job);
+  if(jobInfo().address) doc.pair("Site address", jobInfo().address);
+  if(jobInfo().w3w) doc.pair("what3words", jobInfo().w3w);
   doc.pair("Reported by", df.items[0].reportedBy || c.user.name);
   const to = recipientFor(m);
   doc.pair("Reported to", to.kind==="internal"
@@ -6606,6 +6614,8 @@ const SECTION = {
   project:"project", pack:"project", plant:"project", tools:"project", item:"project",
   deliveries:"project", delivery:"project", deltotals:"project", exchange:"project", job:"project",
   scans:"project", delays:"project", newjob:"project", lifting:"project", labour:"project", leave:"project",
+  outstanding:"home",
+  photos:"project",
   timesheet:"project", vos:"project", vo:"project", list:"project", record:"project",
   defect:"project", planthistory:"project", pickplant:"project", pickexc:"project",
   settings:"profile", team:"profile"
@@ -8227,6 +8237,8 @@ function render(){
   else if(view.name==="vos") app.innerHTML = voListView();
   else if(view.name==="vo") app.innerHTML = voView();
   else if(view.name==="timesheet") app.innerHTML = timesheetView();
+  else if(view.name==="outstanding") app.innerHTML = outstandingView();
+  else if(view.name==="photos") app.innerHTML = photosView();
   else if(view.name==="team") app.innerHTML = teamView();
   else if(view.name==="settings"){
     app.innerHTML = settingsView();
@@ -8515,7 +8527,7 @@ function homeView(){
           <span class="txt"><b>${defectCount} plant defect${defectCount===1?"":"s"} open</b>
             <span>${esc(faulty.map(x=>x.m.item||"Machine").join(", "))}</span></span>
           <span class="go">&rsaquo;</span></button>` : ""}
-        ${behindCount ? `<button class="task warn" data-day="${missed[0].date}">
+        ${behindCount ? `<button class="task warn" data-go="outstanding">
           <span class="tick">!</span>
           <span class="txt"><b>${behindCount} outstanding from earlier</b>
             <span>${esc(missed.slice(0,2).map(m2=>shortDate(m2.date)+" — "
@@ -10914,6 +10926,9 @@ function liftingFields(l, attr){
 }
 
 const TILE_ICONS = {
+  /* camera */
+  photos: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>`,
   /* Tracked excavator, side on: boom and dipper reaching up and left to a
      bucket, cab with a window, sat on tracks. */
   plant: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -11395,9 +11410,13 @@ function jobView(){
         <div class="f"><label>Their order reference</label>
           <input class="in" data-jobf="theirRef" value="${esc(jobInfo().theirRef||"")}"></div>
       </div>
-      <div class="f" style="margin:0"><label>Chasing diaries from</label>
+      <div class="f"><label>what3words</label>
+        <div class="hint">So anyone coming to site can find the gate, e.g. ///index.home.raft</div>
+        <input class="in" data-jobf="w3w" value="${esc(jobInfo().w3w||"")}" placeholder="///word.word.word"></div>
+      ${isAppAdmin() ? `<div class="f" style="margin:0"><label>Chasing diaries from &middot; admin</label>
         <div class="hint">Anything before this date is left alone.</div>
-        <input class="in" type="date" data-jobf="startDate" value="${esc(DB.startDate||todayISO())}"></div>
+        <input class="in" type="date" data-jobf="startDate" value="${esc(DB.startDate||todayISO())}"></div>`
+      : `<div class="kv" style="margin:0"><span class="k">Chasing diaries from</span><span class="v">${shortDate(startDate())}</span></div>`}
     </div>
 
     <div class="sect">Working hours</div>
@@ -11475,11 +11494,6 @@ function projectView(){
             + " · " + (Math.round(got*10)/10) + " of " + (Math.round(want*10)/10) + " in"
             : "Nothing booked in yet", "", "");
       })()}
-      ${!featureOn("delays") ? "" : (function(){
-        const mins = allDelays().filter(x=>x.counted).reduce((n,x)=>n+x.mins,0);
-        return tile("delays", TILE_ICONS.delay, "Delays",
-          mins ? hm(mins) + " lost on site" : "Nothing recorded", mins ? "amber" : "", "");
-      })()}
       ${!featureOn("deliveries") ? "" : (function(){
         const dueT = deliveriesDueToday().length;
         const late = deliveries().filter(d=>d.dueDate && d.dueDate < todayISO()
@@ -11519,6 +11533,16 @@ function projectView(){
             : out ? out+" still to sign"
             : cur ? "Rev "+revText(cur)+" — all signed" : "All signed",
           !all.length ? "" : out ? "amber" : "", out || "");
+      })()}
+      ${!featureOn("delays") ? "" : (function(){
+        const mins = allDelays().filter(x=>x.counted).reduce((n,x)=>n+x.mins,0);
+        return tile("delays", TILE_ICONS.delay, "Delays",
+          mins ? hm(mins) + " lost on site" : "Nothing recorded", mins ? "amber" : "", "");
+      })()}
+      ${(function(){
+        const n = projectPhotos().length;
+        return tile("photos", TILE_ICONS.photos, "Project photos",
+          n ? n + " photo" + (n===1?"":"s") : "None taken yet", "", "");
       })()}
       ${tile("timesheet", TILE_ICONS.timesheet, "Timesheet",
         weekHours ? weekHours+" hours this week" : "Built from the diaries", "", "")}
@@ -12977,6 +13001,59 @@ function timesheetReason(ws){
   return null;
 }
 
+/* Everything still owed from earlier days, oldest first, each one a tap away
+   from the form that clears it. */
+function outstandingView(){
+  const days = missedDays().slice().reverse();
+  const openAttr = (o, date) =>
+    o.form==="diary"        ? `data-start="${date}"`
+    : o.form==="plantcheck" ? `data-pick="${date}"`
+    : o.form==="excavation" ? `data-pickexc="${date}"`
+    : `data-startf="${o.form}" data-d="${date}"`;
+  const total = days.reduce((n, d) => n + d.owed.length, 0);
+  return `<div class="top"><button class="chip" data-go="home">&lsaquo; Today</button></div>
+    <h1 class="greet" style="font-size:26px;margin-top:12px">Outstanding</h1>
+    <p class="sub">${total ? total + " still to do from earlier days" : "Nothing outstanding — all caught up"}</p>
+    ${days.map(d => `<div class="sect">${esc(longDate(d.date))}${d.level === "red" ? ` <span class="pill red" style="margin-left:6px">Overdue</span>` : ""}</div>
+      <div class="hm"><div class="tasks">${d.owed.map(o => `<button class="task" ${openAttr(o, d.date)}>
+        <span class="tick"></span>
+        <span class="txt"><b>${esc(o.name)}</b></span>
+        <span class="go">&rsaquo;</span></button>`).join("")}</div></div>`).join("")}`;
+}
+
+/* Every photograph taken on any form for this job — not scanned sheets or
+   signatures — newest first, for a quick look at progress. */
+function projectPhotos(){
+  const out = [];
+  const walk = (v, rec, depth) => {
+    if(!v || depth > 12) return;
+    if(Array.isArray(v)){ v.forEach(x => walk(x, rec, depth + 1)); return; }
+    if(typeof v !== "object") return;
+    if(typeof v.src === "string" && v.src.startsWith("data:image") && !v.scanned){
+      out.push({ src:v.src, takenAt:v.takenAt || 0, rec });
+      return;
+    }
+    for(const k in v) walk(v[k], rec, depth + 1);
+  };
+  (DB.records||[]).filter(r => r.job === DB.job).forEach(r => walk(r.values, r, 0));
+  (DB.defects||[]).filter(d => d.job === DB.job).forEach(d => walk(d.photos, null, 0));
+  const seen = new Set();
+  return out.filter(p => !seen.has(p.src) && seen.add(p.src))
+    .sort((a, b) => ((b.rec && b.rec.date) || "").localeCompare((a.rec && a.rec.date) || "") || (b.takenAt||0) - (a.takenAt||0));
+}
+function photosView(){
+  const all = projectPhotos();
+  const groups = {};
+  all.forEach(p => { const d = (p.rec && p.rec.date) || (p.takenAt ? iso(new Date(p.takenAt)) : "Undated"); (groups[d] = groups[d] || []).push(p); });
+  const days = Object.keys(groups).sort().reverse();
+  return `<div class="top"><button class="chip" data-go="project">&lsaquo; Project</button></div>
+    <h1 class="greet" style="font-size:22px;margin-top:12px">Project photos</h1>
+    <p class="sub">${esc(DB.job)} · ${all.length} photo${all.length===1?"":"s"}</p>
+    ${!all.length ? `<div class="card"><h3>No photos yet</h3><p>Any photo taken on a form — the diary, a briefing, a plant check, an inspection — lands here.</p></div>` : ""}
+    ${days.map(d => `<div class="sect">${d === "Undated" ? "Undated" : esc(longDate(d))}</div>
+      <div class="pg">${groups[d].map(p => `<div class="ph"><img src="${p.src}" alt="${esc(p.rec ? sheetTitleFor(p.rec) : "Photo")}" data-taken="${p.takenAt||""}" loading="lazy"></div>`).join("")}</div>`).join("")}`;
+}
+
 function timesheetView(){
   const ws = view.week || weekStart(todayISO());
   const { days, people } = timesheetWeek(ws, { register:true });
@@ -13048,20 +13125,9 @@ function timesheetView(){
       </div>`}`;
 }
 
-function settingsView(){
-  const c = cfg();
-  return `<h1 class="greet" style="font-size:26px;margin-top:18px">Profile</h1>
-    <p class="sub">${esc(c.user.name)} · ${esc(c.company)}</p>
-
-    <div class="sect">You</div>
-    <div class="card">
-      <div class="f"><label>Name</label><input class="in" data-cfg="user.name" value="${esc(c.user.name)}"></div>
-      <div class="f" style="margin:0"><label>Email</label><input class="in" data-cfg="user.email" value="${esc(c.user.email)}"></div>
-    </div>
-
-    ${teamEntryCard()}
-
-    <div class="sect">Weekly jobs</div>
+/* Settings only an admin should change. Everyone else never sees them. */
+function adminSettingsCards(){
+  return `    <div class="sect">Weekly jobs &middot; admin</div>
     <div class="card">
       <p style="margin-bottom:12px">The day each one is done. Until that day comes round they
       stay off the home screen, and from that day the week is not complete without them.</p>
@@ -13078,7 +13144,7 @@ function settingsView(){
         <span style="font-size:13px;color:var(--ink-3)">&middot; due ${WEEKDAYS[officeDay("pack")]} &middot; set by the office for this job</span></div>`:""}
     </div>
 
-    <div class="sect">Plant checks</div>
+    <div class="sect">Plant checks &middot; admin</div>
     <div class="card">
       <p style="margin-bottom:12px">While the lads are still on the paper sheets, switch this to
       paper. The app stops asking for its own checks and expects the sheets to be scanned in on
@@ -13089,34 +13155,29 @@ function settingsView(){
       </span>
     </div>
 
-    <div class="sect">Diaries</div>
+    <div class="sect">Diaries &middot; admin</div>
     <div class="card">
       <div class="f" style="margin:0"><label>Chasing diaries from</label>
         <div class="hint">The app ignores anything before this date, so it never asks for
         diaries that were kept on paper.</div>
         <input class="in" type="date" data-startdate="1" value="${esc(DB.startDate||todayISO())}"></div>
-    </div>
+    </div>`;
+}
 
-    <div class="sect">Working hours</div>
-    <button class="card" style="width:100%;text-align:left" data-go="job">
-      <div class="kv"><span class="k">Usual day</span>
-        <span class="v">${esc(hoursFor().start)} – ${esc(hoursFor().finish)}</span></div>
-      <div class="kv"><span class="k">Break taken off</span>
-        <span class="v">${hoursFor().breakMins} min</span></div>
-      <div class="kv"><span class="k">A normal day</span>
-        <span class="v">${normalHours()} hours</span></div>
-      <p class="sub" style="margin-top:8px">Set per day of the week — a short Friday, a different
-      break, a worked Saturday.</p>
-      <div style="display:flex;justify-content:flex-end;margin-top:6px">
-        <span style="font-size:13px;font-weight:640;color:var(--green-700)">Edit the job &rsaquo;</span>
-      </div>
-    </button>
+function settingsView(){
+  const c = cfg();
+  return `<h1 class="greet" style="font-size:26px;margin-top:18px">Profile</h1>
+    <p class="sub">${esc(c.user.name)} · ${esc(c.company)}</p>
 
-    <div class="sect">Job</div>
+    <div class="sect">You</div>
     <div class="card">
-      <div class="f" style="margin:0"><label>Current job</label>
-        <input class="in" data-job="1" value="${esc(DB.job)}"></div>
+      <div class="f"><label>Name</label><input class="in" data-cfg="user.name" value="${esc(c.user.name)}"></div>
+      <div class="f" style="margin:0"><label>Email</label><input class="in" data-cfg="user.email" value="${esc(c.user.email)}"></div>
     </div>
+
+    ${teamEntryCard()}
+
+    ${isAppAdmin() ? adminSettingsCards() : ""}
 
     <div class="sect">Appearance</div>
     <div class="card">
@@ -13129,222 +13190,7 @@ function settingsView(){
         </div></div>
     </div>
 
-    <div class="sect">Storage</div>
-    ${(function(){
-      const st = storageInfo();
-      const level = st.pct >= 90 ? "red" : st.pct >= 70 ? "amber" : "";
-      const col = level==="red" ? "var(--bad)" : level==="amber" ? "var(--warn)" : "var(--green)";
-      return `<div class="card"${level?` style="background:${level==="red"?"var(--bad-bg)":"var(--warn-bg)"};box-shadow:none"`:""}>
-        <div class="spread">
-          <b style="font-weight:660${level?`;color:${col}`:""}">${kb(st.used)} of ${
-            st.known ? kb(st.cap) : "roughly " + kb(st.cap)} used</b>
-          <b style="font-variant-numeric:tabular-nums;color:${col}">${
-            st.pct < 1 ? "under 1" : st.pct}%</b>
-        </div>
-        <span class="bar" style="margin-top:10px"><i style="width:${st.pct}%;background:${col}"></i></span>
-        <p style="margin-top:10px;font-size:13px;color:var(--ink-2)">
-          The records come to ${kb(st.bytes)} of that, ${kb(st.photoBytes)} of which is
-          ${st.photos} photograph${st.photos===1?"":"s"} and scan${st.photos===1?"":"s"}.
-          ${st.known ? kb(st.free) + " is left." : "They are held in the browser database, "
-            + "which is measured in gigabytes rather than megabytes."}</p>
-        ${st.persisted === false ? `<p style="margin-top:8px;font-size:12.5px;color:var(--ink-3)">
-          The browser has not agreed to hold on to this, so it may clear it if the phone runs
-          short. It is asked again each time the app opens.</p>` : ""}
-        ${saveTrouble ? `<div class="card" style="background:var(--bad-bg);box-shadow:none;margin:12px 0 0;padding:12px 14px">
-          <b style="color:var(--bad);font-weight:660;font-size:13.5px">${
-            saveTrouble.full ? "The last save did not go through — no room left"
-              : "The last save did not go through"}</b>
-          <p style="margin:6px 0 0;font-size:12.5px;color:var(--ink-2)">${
-            saveTrouble.full
-              ? "Take a backup now, then free up some space."
-              : "There is room, so it is being tried again on its own. Take a backup if it keeps happening."}</p>
-          <p style="margin:6px 0 0;font-size:12px;color:var(--ink-3);overflow-wrap:anywhere">
-            ${esc(saveTrouble.name)}${saveTrouble.message ? " — " + esc(saveTrouble.message) : ""}
-            · ${shortDate(iso(new Date(saveTrouble.at)))} ${timeOnly(saveTrouble.at)}</p>
-          <button class="btn line sm" style="margin:10px 0 0" data-savenow="1">Try saving again</button>
-        </div>` : ""}
-        <button class="btn line sm" style="margin:12px 0 0" data-shrink="1">
-          Shrink the scans already saved</button>
-        <p style="margin-top:8px;font-size:12.5px;color:var(--ink-3)">
-          Check sheets scanned before this were kept at camera size, about three times
-          bigger than they need to be. This puts them onto A4 like the rest. Nothing is
-          removed and they stay perfectly readable.</p>
-        <button class="btn line sm" style="margin:12px 0 0" data-reclaim="1">
-          Remove photographs older than a month</button>
-        <p style="margin-top:8px;font-size:12.5px;color:var(--ink-3)">
-          The records themselves stay — only the images come off. Send a copy to OneDrive first
-          if you want to keep them.</p>
-      </div>`;
-    })()}
-
-    <div class="sect">Fleet engineer</div>
     <div class="card">
-      <p style="margin-bottom:14px">Where plant defect reports are sent when there is no share sheet to choose from.</p>
-      <div class="f"><label>Name</label>
-        <input class="in" data-cfg="fitter.name" value="${esc((c.fitter||{}).name||"")}"></div>
-      <div class="f" style="margin:0"><label>Email</label>
-        <input class="in" type="email" data-cfg="fitter.email" value="${esc((c.fitter||{}).email||"")}"></div>
-    </div>
-
-    <div class="sect">SharePoint</div>
-    <div class="card">
-      <p style="margin-bottom:14px">Set the path now and it will be used the moment the connection is switched on.</p>
-      <div class="f"><label>Site address</label>
-        <div class="hint">e.g. cgcivils.sharepoint.com/sites/Projects</div>
-        <input class="in" data-cfg="sharepoint.site" value="${esc(c.sharepoint.site)}"></div>
-      <div class="f"><label>Document library</label>
-        <input class="in" data-cfg="sharepoint.library" value="${esc(c.sharepoint.library)}"></div>
-      <div class="f"><label>Folder path</label>
-        <div class="hint">Use {job}, {year}, {month}. Folders are created if missing.</div>
-        <input class="in" data-cfg="sharepoint.folder" value="${esc(c.sharepoint.folder)}"></div>
-      <div class="f"><label>Share link</label>
-        <div class="hint">Paste the link with the destination folder open.</div>
-        <input class="in" data-cfg="sharepoint.shareLink" value="${esc(c.sharepoint.shareLink||"")}"></div>
-      <div class="f" style="margin:0"><label>File name</label>
-        <div class="hint">Use {job}, {date}, {ref}.</div>
-        <input class="in" data-cfg="sharepoint.filename" value="${esc(c.sharepoint.filename)}"></div>
-      <div class="card" style="background:var(--canvas);box-shadow:none;margin:14px 0 0">
-        <span style="font-size:12px;color:var(--ink-3)">A diary submitted today would be filed at</span>
-        <div id="pathPreview" style="font-size:12.5px;font-weight:640;word-break:break-all;margin-top:4px">
-          ${esc(previewPath())}</div>
-      </div>
-      ${(c.sharepoint.site||"").indexOf("-my.sharepoint.com")>-1 ? `
-      <div class="card" style="background:var(--warn-bg);box-shadow:none;margin-top:12px">
-        <p style="color:var(--warn-700)"><b>This is a personal OneDrive.</b> Diaries are contractual
-        records — if they sit in one person\u2019s OneDrive they go with that person when they leave,
-        and the company cannot control access. Move the destination to a SharePoint team site
-        library before going live.</p>
-      </div>` : ""}
-      <div class="card" style="background:var(--info-bg);box-shadow:none;margin-top:12px">
-        <p style="color:var(--info)"><b>Not connected yet.</b> Everything is saved on this device and the
-        PDF can be shared by hand until the Microsoft connection is switched on.</p>
-      </div>
-    </div>
-
-    <div class="sect">Testing</div>
-    <div class="card">
-      <div style="display:flex;align-items:flex-start;gap:12px">
-        <span style="flex:1">
-          <b style="font-weight:640;font-size:15px;display:block">Allow diaries to be deleted</b>
-          <span style="font-size:13px;color:var(--ink-3)">On while you are trying it out. Turn this
-          off before anyone else uses it — a submitted diary is a contractual record.</span>
-        </span>
-        <button data-toggle-del="1" style="width:52px;height:31px;border-radius:999px;flex:none;
-          position:relative;background:${c.allowDelete?"var(--ok)":"var(--line)"}">
-          <i style="position:absolute;top:3px;left:3px;width:25px;height:25px;
-            border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);
-            transform:translateX(${c.allowDelete?"21px":"0"});
-            transition:transform .26s cubic-bezier(.32,.72,0,1)"></i>
-        </button>
-      </div>
-    </div>
-
-    <div class="sect">Sync</div>
-    ${(function(){
-      const y = syncCfg();
-      const when = t => t ? shortDate(iso(new Date(t))) + " at " + timeOnly(t) : "";
-      const signedIn = !!(window.sitehubAuth && sitehubAuth.user);
-      const jobs = Object.keys(y.jobs || {});
-      return `<div class="card">
-        <p style="margin-bottom:14px">Records and photos are kept in siteHUB&rsquo;s secure
-        cloud, filed by job, so everyone on a job works from the same set. Anything saved goes
-        up a few seconds later, and other people&rsquo;s work comes in when you open the app.
-        No signal? It catches up when you&rsquo;re back on.</p>
-
-        ${!signedIn ? `<p class="sub">Sign in to sync.</p>` : `
-          <div class="spread" style="margin-bottom:4px">
-            <span><b style="font-weight:650">Keep this device in step</b>
-              <span style="display:block;font-size:12.5px;color:var(--ink-2)">
-                Bring in on opening, send after each save</span></span>
-            <span class="yn" style="width:118px;flex:none">
-              <button type="button" class="${y.on?"y":""}" data-syncon="1">On</button>
-              <button type="button" class="${y.on?"":"n"}" data-syncon="0">Off</button>
-            </span>
-          </div>
-
-          ${y.on ? `
-            <div class="kv"><span class="k">Jobs</span>
-              <span class="v">${jobs.length ? esc(jobs.join(", ")) : "none yet"}</span></div>
-            <div class="kv"><span class="k">Last brought in</span>
-              <span class="v">${y.lastPull ? esc(when(y.lastPull)) : "not yet"}</span></div>
-            <div class="kv"><span class="k">Last sent up</span>
-              <span class="v">${y.lastPush ? esc(when(y.lastPush)) : "not yet"}</span></div>
-            ${y.blocked ? `<p class="sub" style="margin-top:8px;color:var(--warn-700)">
-              ${y.blocked} change${y.blocked === 1 ? "" : "s"} on this device ${y.blocked === 1 ? "wasn't" : "weren't"} sent &mdash;
-              your role doesn&rsquo;t allow ${y.blocked === 1 ? "it" : "them"}. Ask your admin if that&rsquo;s wrong.</p>` : ""}
-            ${y.lastError ? `<p class="sub" style="margin-top:8px;color:var(--bad)">
-              Last try failed &mdash; ${esc(y.lastError)}.</p>` : ""}
-            <div class="g2" style="margin-top:14px">
-              <button class="btn line" style="margin:0" data-syncnow="1">Sync now</button>
-              <button class="btn line" style="margin:0" data-syncpull="1">Bring in changes</button>
-            </div>`
-          : `<p class="sub" style="margin-top:8px;color:var(--warn-700)">This device is on its own &mdash;
-              nothing here is being saved to the cloud.</p>`}`}
-      </div>`;
-    })()}
-
-    <div class="sect">Your data</div>
-    <div class="card">
-      <p style="margin-bottom:14px">A copy you hold yourself, separate from the cloud.
-      Worth taking one now and again regardless &mdash; it is the only version that survives
-      a mistake being synced everywhere.</p>
-      <button class="btn" data-share="1">Send a copy to OneDrive</button>
-      <button class="btn line" data-export="1">Download a backup</button>
-      <button class="btn line" data-import="1">Bring in a copy from another device</button>
-      <button class="btn line" data-restore="1">Go back to a saved backup</button>
-      <p style="margin:10px 0 0;font-size:13px;color:var(--ink-3)">Bringing a copy in
-      adds to what is here and never deletes. Going back to a backup replaces it,
-      so use that one to undo a bad day&rsquo;s work.</p>
-      <div class="sect" style="margin:18px 0 8px">Showing it to someone</div>
-      <p style="margin-bottom:12px">Makes a copy of the app with everything currently in it, to
-      put online as its own link. Anyone can open it and tap through the job as it stands.
-      It keeps its own records, so nothing they do touches yours.</p>
-      <button class="btn add" data-demo="1">Make a demo link</button>
-
-      <div class="sect" style="margin:18px 0 8px">The office board</div>
-      ${(function(){
-        const b = boardCfg();
-        const set = b.repo && b.token;
-        return `
-        <p style="margin-bottom:12px">The board on the office wall reads a small file of figures
-        — no photographs. Either send it across yourself, or let the app put it up each time a
-        form goes in.</p>
-
-        <div class="card" style="background:${set?"var(--green-50)":"var(--canvas)"};
-          box-shadow:none">
-          <div class="f"><label>Repository</label>
-            <div class="hint">Where the board lives, as owner/name.</div>
-            <input class="in" data-bcfg="repo" value="${esc(b.repo||"")}"
-              placeholder="smcmu123-coder/Site-Diary"></div>
-          <div class="g2">
-            <div class="f"><label>Branch</label>
-              <input class="in" data-bcfg="branch" value="${esc(b.branch||"main")}"></div>
-            <div class="f"><label>Access token</label>
-              <div class="hint">Kept on this device.</div>
-              <input class="in" type="password" data-bcfg="token"
-                value="${b.token ? "••••••••••••" : ""}" placeholder="github_pat_…"></div>
-          </div>
-          <div class="spread" style="margin-top:6px">
-            <span><b style="font-weight:650">Update it automatically</b>
-              <span style="display:block;font-size:12.5px;color:var(--ink-2)">
-                Every time a form is submitted</span></span>
-            <span class="yn" style="width:118px;flex:none">
-              <button type="button" class="${b.auto?"y":""}" data-bauto="1">On</button>
-              <button type="button" class="${b.auto?"":"n"}" data-bauto="0">Off</button>
-            </span>
-          </div>
-          ${b.lastPush ? `<p class="sub" style="margin-top:10px;color:var(--ok)">
-            Last sent ${shortDate(iso(new Date(b.lastPush)))} at ${timeOnly(b.lastPush)}.</p>` : ""}
-          ${b.lastError ? `<p class="sub" style="margin-top:6px;color:var(--bad)">
-            Last try failed — ${esc(b.lastError)}.</p>` : ""}
-          <button class="btn line sm" style="margin:12px 0 0" data-btest="1">Send it now</button>
-        </div>
-
-        <button class="btn add" data-board="1" style="margin-top:10px">
-          Save the file and send it myself</button>`;
-      })()}
-      ${DB.lastShared?`<p style="margin-top:12px;font-size:12.5px;color:var(--ink-3)">
-        Last copy sent ${stamp(DB.lastShared)}</p>`:""}
       ${window.sitehubAuth && sitehubAuth.user ? `<p id="authUser">Signed in as ${esc(sitehubAuth.user.name)}${sitehubAuth.user.roleName ? " &middot; " + esc(sitehubAuth.user.roleName) : ""}<br>${(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone ? "" : `<button type="button" onclick="sitehubAuth.showInstall()">Add to home screen</button>`}</p><button type="button" class="btn line signout" onclick="sitehubAuth.signOut()">Sign out</button>` : ""}
       <p style="margin-top:18px;font-size:12px;color:var(--ink-3);text-align:center">
         CGC siteHUB &middot; build ${esc(APP_BUILD)}</p>
@@ -16334,6 +16180,7 @@ const CLOUD_IMG_MIN = 16 * 1024;     /* smaller pictures, e.g. signatures, ride 
 function syncCfg(){
   DB.cloud = DB.cloud || { on:true, lastPull:0, lastPush:0, lastError:"" };
   const c = DB.cloud;
+  c.on = true;                 /* the on/off switch has gone from Profile */
   c.jobs = c.jobs || {};       /* job name -> job id */
   c.cursor = c.cursor || {};   /* job id -> newest change seen (server time) */
   c.known = c.known || {};     /* "job|kind|id" -> fingerprint of what the cloud holds */
@@ -16894,6 +16741,8 @@ function teamPerm(module, action, fallbackRank){
   return s === null ? (teamMe().rank || 0) >= fallbackRank : !!s && s !== "own";
 }
 const teamIsAdmin = () => teamPerm("team", "manage", 100);
+/* the admin account: the only one that sees office-level settings */
+function isAppAdmin(){ return teamMe().role === "admin" || teamIsAdmin(); }
 const teamCanInvite = () => teamPerm("invites", "manage", 100);
 const teamCanAllocate = () => teamPerm("labour", "allocate", 70);
 const teamCanSee = () => teamPerm("team", "view", 70);
@@ -18071,7 +17920,7 @@ if(!DB.events) DB.events = [];
       : JSON.parse(JSON.stringify(CONFIG.hours));
   }
   if(DB.config) delete DB.config.hours;
-  if(DB.config.allowDelete === undefined) DB.config.allowDelete = CONFIG.allowDelete;
+  DB.config.allowDelete = isAppAdmin();   /* only the admin can delete records */
 
   /* Job details used to sit loose, shared by every job. They belong to the job
      that was open when they were typed, so that is where they go. */
