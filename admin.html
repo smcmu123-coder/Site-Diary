@@ -432,6 +432,15 @@ body.psel .pcell.on > img, body.psel .pcell.on .pstage{transform:scale(.94)}
   .pfilt select{min-width:0;width:100%}
 }
 .recdel{margin-left:8px;color:#B3261E;font-size:12.5px}
+.hsel{font-size:13px;margin:0 0 8px}
+.hset{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 14px;max-height:52vh;overflow:auto;margin:0 0 14px;padding-right:4px}
+.hset label{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #DDE2DE;border-radius:10px;cursor:pointer}
+.hset label.got{opacity:.55;cursor:default}
+.hset input{width:18px;height:18px;flex:none}
+.hset span{flex:1;min-width:0}
+.hset b{display:block;font-size:13.5px}
+.hset em{display:block;font-style:normal;font-size:12px;color:#5b665f}
+.hset i{font-style:normal;font-weight:700;font-size:13px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1710,7 +1719,7 @@ function havsToolsPanel(){
   const manage = can("health_safety", "manage") === "all";
   if(!HAVT) return `<div class="panel"><h2>Tools library</h2><p class="empty">Loading…</p></div>`;
   return `<div class="panel"><h2>Tools library <span class="note">Picked from a list on the HAVs form in the app — the magnitude fills itself in</span>
-      <span class="sp"></span>${manage && !HAVT.error ? `<button class="btn sm" data-tooladd>+ Add tool</button>` : ""}</h2>
+      <span class="sp"></span>${manage && !HAVT.error ? `<button class="btn sm line" data-hsetools>Add HSE starter list</button> <button class="btn sm" data-tooladd>+ Add tool</button>` : ""}</h2>
     ${HAVT.error ? emptyState("Tool library not switched on", HAVT.error) : HAVT.items.length ? `<table class="t"><tr><th>Tool</th><th class="num">Vibration magnitude</th>
         <th class="num">Time to EAV</th><th class="num">Time to ELV</th><th>Source</th><th></th></tr>
       ${HAVT.items.map(x => `<tr><td><b>${esc(x.name)}</b>${x.notes ? `<span class="sub2">${esc(x.notes)}</span>` : ""}</td>
@@ -1718,7 +1727,54 @@ function havsToolsPanel(){
         <td>${esc(x.source || "—")}</td>
         <td class="acts">${manage ? `<button class="lnk" data-tooledit="${x.id}">Edit</button><button class="lnk red" data-tooldel="${x.id}">Remove</button>` : ""}</td></tr>`).join("")}</table>`
       : emptyState("No tools in the library yet", "Add each tool with its vibration magnitude — from the manufacturer's handbook or the tool's plate.",
-          manage ? `<button class="btn" data-tooladd>+ Add tool</button>` : "")}</div>`;
+          manage ? `<button class="btn" data-hsetools>Add HSE starter list</button> <button class="btn line" data-tooladd>+ Add tool</button>` : "")}</div>`;
+}
+/* A starting list from HSE's typical vibration magnitudes ("recommended initial
+   value" column, hse.gov.uk/vibration/hav/advicetoemployers/assessrisks.htm).
+   Good enough to start with; replace with the maker's figure as you get them.
+   [name, m/s², HSE range, ticked by default] */
+const HSE_TOOLS = [
+  ["Breaker (hand-held)", 14, "7–18", 1], ["Demolition / rotary hammer", 18, "10–21", 1], ["Hammer drill (5–8 mm masonry bit)", 11, "7–13", 1],
+  ["Drill (standard bit)", 5, "2–5", 1], ["Drill with hole saw", 10, "4–12", 1], ["Core drill (78–107 mm)", 8, "6–8", 1],
+  ["Angle grinder 115–180 mm", 7, "3–10", 1], ["Angle grinder 230 mm", 9, "4–11", 1], ["Angle grinder with flap disc", 4, "2–5", 1],
+  ["Cut-off saw (masonry)", 13, "5–14", 1], ["Plate compactor", 18, "9–22", 1], ["Plate compactor (vibration reduced)", 4, "2–7", 1],
+  ["Needle scaler", 19, "12–26", 1], ["Needle scaler (vibration reduced)", 7, "3–8", 1], ["Scabbler", 12, "4–14", 1],
+  ["Pneumatic hammer", 25, "10–29", 1], ["Chipping hammer (concrete, stone)", 20, "11–22", 1], ["Rock drill", 26, "10–28", 1],
+  ["Stone hammer", 18, "7–22", 1], ["Reciprocating saw", 18, "7–27", 1], ["Impact wrench (3/8–3/4 in drive)", 5, "3–6", 1],
+  ["Impact wrench (1 in drive)", 10, "7–11", 1], ["Water jetting gun", 4, "1–5", 1], ["Chainsaw", 7, "3–7", 1],
+  ["Brushcutter / strimmer", 7, "2–7", 1], ["Jigsaw", 11, "9–17", 0], ["Straight grinder", 8, "4–9", 0], ["Die grinder", 8, "5–10", 0],
+  ["Nibbler", 12, "7–12", 0], ["Orbital sander", 9, "4–12", 0], ["Random-orbital sander", 12, "6–14", 0], ["Pedestal grinder", 8, "2–11", 0],
+  ["Hedge trimmer", 7, "3–14", 0], ["Mower (hand-guided)", 6, "3–8", 0], ["Mower (ride-on)", 5, "3–6", 0],
+  ["Chipping hammer (welds)", 31, "20–32", 0], ["Router", 3, "2–3", 0], ["Stapler", 4, "2–6", 0], ["Polisher (soft pad)", 3, "1–3", 0]
+];
+function hseToolsForm(){
+  const have = new Set((HAVT.items || []).map(x => x.name.trim().toLowerCase()));
+  modal(`<h3>Add HSE starter tools</h3>
+    <p class="lead">HSE's typical figure for each kind of tool, so the app has a list to pick from straight away. Swap each one for the manufacturer's figure when you have it; that's always better.</p>
+    <div class="hsel"><label><input type="checkbox" data-hseall> Tick all</label></div>
+    <div class="hset">${HSE_TOOLS.map(([n, m, r, on], i) => { const got = have.has(n.toLowerCase());
+      return `<label class="${got ? "got" : ""}"><input type="checkbox" data-hse="${i}" ${got ? "disabled" : on ? "checked" : ""}>
+        <span><b>${esc(n)}</b><em>${got ? "Already on the list" : "HSE range " + r + " m/s²"}</em></span><i>${m} m/s²</i></label>`; }).join("")}</div>
+    <p class="err" hidden></p>
+    <div class="acts"><button class="btn ghost" data-no>Cancel</button><button class="btn" data-yes>Add ticked tools</button></div>`, (d, close) => {
+    d.classList.add("wide");
+    const boxes = [...d.querySelectorAll("[data-hse]:not(:disabled)")];
+    const go = d.querySelector("[data-yes]");
+    const paint = () => { const n = boxes.filter(b => b.checked).length; go.textContent = n ? "Add " + plural(n, "tool") : "Add ticked tools"; go.disabled = !n; };
+    boxes.forEach(b => b.onchange = paint);
+    d.querySelector("[data-hseall]").onchange = e => { boxes.forEach(b => b.checked = e.target.checked); paint(); };
+    paint();
+    d.querySelector("[data-no]").onclick = close;
+    go.onclick = async () => {
+      const rows = boxes.filter(b => b.checked).map(b => { const [name, magnitude, range] = HSE_TOOLS[Number(b.dataset.hse)];
+        return { name, magnitude, source:"HSE typical", notes:"HSE typical figure (range " + range + " m/s²). Replace with the manufacturer's figure when you have it." }; });
+      go.disabled = true; go.textContent = "Adding…";
+      let ok = 0, bad = 0;
+      for(const row of rows){ const { error } = await sb.from("havs_tools").insert(row); if(error) bad++; else ok++; }
+      close(); await loadHavsTools(); route();
+      toast(plural(ok, "tool") + " added" + (bad ? " · " + bad + " couldn't be (a removed tool may have the same name)" : ""));
+    };
+  });
 }
 function toolForm(x){
   modal(`<h3>${x ? "Edit tool" : "Add a tool"}</h3>
@@ -1749,6 +1805,7 @@ function toolForm(x){
 }
 function bindHavsTools(){
   document.querySelectorAll("[data-tooladd]").forEach(b => b.onclick = () => toolForm(null));
+  document.querySelectorAll("[data-hsetools]").forEach(b => b.onclick = () => hseToolsForm());
   document.querySelectorAll("[data-tooledit]").forEach(b => b.onclick = () => toolForm(HAVT.items.find(i => i.id === b.dataset.tooledit)));
   document.querySelectorAll("[data-tooldel]").forEach(b => b.onclick = () => {
     const x = HAVT.items.find(i => i.id === b.dataset.tooldel);
