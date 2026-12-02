@@ -672,6 +672,7 @@ function shell(active, inner){
         <a href="#/" class="${active === "dash" ? "on" : ""}">${ICON.dash}Dashboard</a>
         <a href="#/plant" class="${active === "fleet" ? "on" : ""}">${TI.plant}Plant</a>
         <a href="#/staff" class="${active === "staff" ? "on" : ""}">${ICON.staff}People</a>
+        <a href="#/hs" class="${active === "hs" ? "on" : ""}">${TI.hs}Health &amp; safety</a>
         ${isAdmin() ? `<a href="#/admin" class="${active === "admin" ? "on" : ""}">${ICON.admin}Admin</a>` : ""}`}
       </nav>
       <div class="me"><b>${esc(me.full_name || me.email || "")}</b>${esc((me.role || {}).name || "")}
@@ -1700,7 +1701,7 @@ function hsHavs(jobId){
       ${recs.map(r => { const d = r.data || {}, m = recMax(r); return `<tr><td>${short(r.date)}</td><td>${esc(r.ref || "—")}</td><td>${esc(d.supervisor || "—")}</td>
         <td class="num">${(d.entries || []).length}</td><td class="num">${m ? `<span class="pill ${ptsCls(m)}">${m} points</span>` : "—"}</td><td>${statusPill(r)}</td></tr>`; }).join("")}</table>`
       : emptyState("Nothing this week", "")}</div>
-    ${havsToolsPanel()}`);
+    <p class="muted" style="margin:6px 0 0">The tools list is kept under <a href="#/hs">Health &amp; safety</a>.</p>`);
 }
 /* 4. plant inspections */
 function hsPlant(jobId){
@@ -1747,7 +1748,7 @@ function hsToolbox(jobId){
         <td><b>${esc(d.subject || "—")}</b>${d.libraryTalk ? ` <span class="pill ${c === "Environmental" ? "env" : "ok"}">From library${c ? " · " + esc(c) : ""}</span>` : ""}</td>
         <td>${esc(d.deliveredBy || "—")}</td><td class="num">${att(r)}</td><td>${statusPill(r)}</td></tr>`; }).join("")}</table>`
       : emptyState("No toolbox talks yet", "Toolbox talks done in the app show here.")}</div>
-    ${libraryPanel()}`);
+    <p class="muted" style="margin:6px 0 0">The toolbox talk library is kept under <a href="#/hs">Health &amp; safety</a>.</p>`);
 }
 /* 8. RAMS — ours, then each subcontractor's; each with its additional information */
 function hsRams(jobId){
@@ -2998,8 +2999,19 @@ function inviteLinkBox(p, url){
 }
 
 /* ---------------------------------------------------------------- admin */
+/* ------------------------------------------------------ health and safety */
+/* Company-wide H&S: the toolbox talk library and the HAVs tools list. Both are
+   picked from in the app — talks on the toolbox talk form, tools on the HAVs
+   record, where the magnitude fills itself in. */
+async function viewHs(){
+  await Promise.all([loadLibrary(), loadHavsTools()]);
+  return shell("hs", `<div class="title"><h1>Health &amp; safety</h1>
+      <span class="sub">Kept once here, picked from a list in the app on every job</span></div>
+    ${libraryPanel()}
+    ${havsToolsPanel()}
+    <p class="muted" style="margin:6px 0 0">Not on the list? A project manager can add a tool and its magnitude on the HAVs record for their own job only. Add it here to make it available on every job.</p>`);
+}
 async function viewAdmin(){
-  await loadLibrary();
   let audit = [];
   const a = await sb.from("audit_log").select("action, entity, entity_id, detail, actor, at").order("at", { ascending:false }).limit(40);
   if(!a.error) audit = a.data || [];
@@ -3014,7 +3026,6 @@ async function viewAdmin(){
     return thing[0].toUpperCase() + thing.slice(1) + " " + verb + (name ? " — " + name : "");
   };
   return shell("admin", `<div class="title"><h1>Admin</h1></div>
-    ${libraryPanel()}
     <div class="panel"><h2>Recent changes</h2>${audit.length ? `<table class="t"><tr><th>When</th><th>Who</th><th>What</th></tr>
       ${audit.map(x => `<tr><td>${new Date(x.at).toLocaleString("en-GB", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })}</td>
         <td>${esc(who(x.actor))}</td><td>${esc(what(x))}</td></tr>`).join("")}</table>` : `<p class="empty">Nothing yet.</p>`}</div>`);
@@ -3035,7 +3046,8 @@ async function route(){
     if(isHireOnly()){ html = await viewHireAll(); bind = bindHire; }
     else if(h[0] === "plant"){ html = await viewFleet(); bind = bindFleet; }
     else if(h[0] === "staff"){ html = await viewStaff(); bind = bindStaff; }
-    else if(h[0] === "admin" && isAdmin()){ html = await viewAdmin(); bind = bindLibrary; }
+    else if(h[0] === "admin" && isAdmin()){ html = await viewAdmin(); }
+    else if(h[0] === "hs"){ html = await viewHs(); bind = () => { bindLibrary(); bindHavsTools(); }; }
     else if(h[0] === "archived"){ html = await viewArchived(); }
     else if(h[0] === "job" && h[1]){
       const id = h[1], sec = h[2];
