@@ -502,6 +502,8 @@ function toast(msg, ms){
 }
 function words(e){
   const m = String((e && (e.message || e.error_description)) || e || "");
+  if(S.signedOut || /JWT|refresh token|not signed in|PGRST30[13]/i.test(m) || (e && (e.status === 401 || e.code === "PGRST301")))
+    return "You've been signed out on this device (someone signed in or out of another account here). Sign in again.";
   if(/row-level security|permission denied|42501/i.test(m)) return "You don't have permission to do that.";
   if(/failed to fetch|network/i.test(m)) return "No connection — try again.";
   if(/duplicate key/i.test(m)) return "That already exists.";
@@ -543,6 +545,12 @@ const rolesICanGive = () => isAdmin() ? S.roles : S.roles.filter(r => (Number(r.
 const canHandle = p => isAdmin() || (Number(p.rank) || 0) <= myRank();
 
 /* ---------------------------------------------------------------- data */
+/* signed out, or another account signed in, in another tab or the app on this
+   device: start again from sign-in rather than carry on as nobody */
+if(sb.auth.onAuthStateChange) sb.auth.onAuthStateChange((ev, session) => {
+  if(!S.me) return;
+  if(ev === "SIGNED_OUT" || (session && session.user && session.user.id !== S.me.id)){ S.signedOut = true; setTimeout(() => location.reload(), 50); }
+});
 async function loadMe(){
   const { data:{ session } } = await sb.auth.getSession();
   if(!session) return null;
