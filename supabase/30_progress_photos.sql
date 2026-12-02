@@ -7,9 +7,11 @@
 -- all show together on the job's Project photos page.
 --
 -- Run once: Supabase > SQL Editor > New query > paste all of this > Run.
--- Safe to run again.
+-- Safe to run again. (Updated 2 Dec: if you ran an earlier copy, run this one too.)
 
-create or replace function public.add_progress_photo(p_job uuid, p_src text, p_taken bigint, p_caption text default '')
+drop function if exists public.add_progress_photo(uuid, text, bigint, text);
+
+create or replace function public.add_progress_photo(p_job uuid, p_src text, p_taken bigint, p_caption text default '', p_bare boolean default false)
 returns text
 language plpgsql
 security definer
@@ -35,13 +37,13 @@ begin
   values (p_job, 'progress', v_id,
     jsonb_build_object('id', v_id, 'date', to_char(current_date, 'YYYY-MM-DD'),
       'src', p_src, 'takenAt', coalesce(p_taken, v_ms), 'caption', coalesce(p_caption, ''),
-      'by', coalesce(v_name, ''), 'userId', auth.uid(), 'createdAt', v_ms, 'updatedAt', v_ms),
+      'bare', coalesce(p_bare, false), 'by', coalesce(v_name, ''), 'userId', auth.uid(), 'createdAt', v_ms, 'updatedAt', v_ms),
     false, v_ms);
   return v_id;
 end
 $$;
-revoke all on function public.add_progress_photo(uuid, text, bigint, text) from public;
-grant execute on function public.add_progress_photo(uuid, text, bigint, text) to authenticated;
+revoke all on function public.add_progress_photo(uuid, text, bigint, text, boolean) from public;
+grant execute on function public.add_progress_photo(uuid, text, bigint, text, boolean) to authenticated;
 
 -- Managers' own progress photos sync as kind 'progress'. File them under the
 -- site diary permission so anyone who can write the diary can add them.
