@@ -30,6 +30,21 @@ function masterKey(): string | undefined {
   } catch { return undefined; }
 }
 
+// a short link: the token is kept against an 8-letter code (27_short_invite_links.sql);
+// if that table isn't there yet, the long link is used instead
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+async function shortLink(admin: ReturnType<typeof createClient>, appUrl: string, tokenHash: string, email: string) {
+  const long = appUrl + "?token_hash=" + encodeURIComponent(tokenHash) + "&type=invite";
+  for (let tries = 0; tries < 3; tries++) {
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    const code = Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
+    const { error } = await admin.from("invite_links").insert({ code, token_hash: tokenHash, email });
+    if (!error) return appUrl + "?i=" + code;
+    if (!/duplicate/i.test(error.message)) return long;
+  }
+  return long;
+}
+
 const JOB_ROLES = ["admin", "director_qs", "contracts_manager", "project_manager", "site_manager", "operative"];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -136,7 +151,7 @@ Deno.serve(async (req) => {
           return reply({ error: /already been registered|already exists/i.test(m) ? "Someone with that email already has an account." : m }, 400);
         }
         newUser = made.user ?? null;
-        linkUrl = appUrl + "?token_hash=" + encodeURIComponent(made.properties.hashed_token) + "&type=invite";
+        linkUrl = await shortLink(admin, appUrl, made.properties.hashed_token, email);
       } else {
         const { data: sent, error: sendErr } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo });
         if (sendErr) {
@@ -198,7 +213,7 @@ Deno.serve(async (req) => {
       if (made.user && keepJobs?.length) {
         await admin.from("job_members").insert(keepJobs.map((j) => ({ ...j, user_id: made.user!.id })));
       }
-      const url = appUrl + "?token_hash=" + encodeURIComponent(made.properties.hashed_token) + "&type=invite";
+      const url = await shortLink(admin, appUrl, made.properties.hashed_token, email);
       return reply({ ok: true, url, message: `Invite link made for ${email}` });
     }
 
