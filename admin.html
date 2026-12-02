@@ -532,12 +532,12 @@ const can = (m, a) => S.perms[m + "." + a] || "";
 const isAdmin = () => !!can("company_settings", "view");
 /* who gets what in the console:
    Admin — everything · Contracts Manager — everything except the Admin page
-   Director / QS — look only · Hire Controller — live hire only
+   Director, QS — as a contracts manager · Hire Controller — live hire only
    Project / Site Manager and operatives — the app, not the console */
 const roleKey = () => ((S.me || {}).role || {}).key || "";
 const myRank = () => Number(((S.me || {}).role || {}).rank) || 0;
-const isViewOnly = () => !isAdmin() && roleKey() === "director_qs";
-const consoleOK = () => isAdmin() || ["contracts_manager", "director_qs", "hire_controller"].includes(roleKey());
+const isViewOnly = () => false;      /* nobody is look-only now: Director and QS work as a contracts manager */
+const consoleOK = () => isAdmin() || ["contracts_manager", "director", "qs", "director_qs", "hire_controller"].includes(roleKey());
 /* only Admins hand out, change or remove Admins and Directors / QS */
 const rolesICanGive = () => isAdmin() ? S.roles : S.roles.filter(r => (Number(r.rank) || 0) <= myRank());
 const canHandle = p => isAdmin() || (Number(p.rank) || 0) <= myRank();
@@ -3229,7 +3229,7 @@ async function loadTeam(){
 const liveJobIds = () => new Set((S.teamJobs && S.teamJobs.length ? S.teamJobs : (S.jobs || []))
   .filter(j => j.status !== "archived" && j.status !== "deleted").map(j => j.id));
 const jobsOf = uid => { const live = liveJobIds(); return S.members.filter(m => m.user_id === uid && live.has(m.job_id)).map(m => m.job_id); };
-const SEES_ALL = ["admin", "director_qs", "contracts_manager", "hire_controller"];
+const SEES_ALL = ["admin", "director", "qs", "contracts_manager", "hire_controller"];
 async function viewStaff(){
   await Promise.all([loadTeam(), loadWorkers()]);
   await loadAllocations();
@@ -3391,7 +3391,7 @@ function inviteForm(pre){
       <div class="f"><label>Last name *</label><input class="in" data-k="last" value="${esc(pre.last || "")}"></div></div>
     <div class="f"><label>Email *</label><input class="in" type="email" data-k="email" value="${esc(pre.email || "")}"></div>
     <div class="f"><label>Role</label><select class="in" data-k="role">${rolesICanGive().map(r => `<option value="${r.key}" ${r.key === (pre.role || "site_manager") ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></div>
-    <div class="f"><label>Jobs</label><div class="hint">Admin, Director / QS, Contracts Manager and Hire Controller see every job anyway.</div>${jobChips(chosen)}</div>
+    <div class="f"><label>Jobs</label><div class="hint">Admin, Director, QS, Contracts Manager and Hire Controller see every job anyway.</div>${jobChips(chosen)}</div>
     <p class="err" hidden></p>
     <div class="acts"><button class="btn ghost" data-no>Cancel</button><button class="btn line" data-yes>Send invite email</button><button class="btn" data-mklink>Create invite link</button></div>`, (d, close) => {
     bindChips(d, chosen);
@@ -3483,7 +3483,7 @@ function manageForm(uid){
       if(alloc){
         const before = jobsOf(uid), add = chosen.filter(j => !before.includes(j)), drop = before.filter(j => !chosen.includes(j));
         const role = S.roles.find(r => r.id === (sel ? sel.value : p.role_id)) || {};
-        const jr = ["admin","director_qs","contracts_manager","project_manager","site_manager","operative"].includes(role.key) ? role.key : "viewer";
+        const jr = ["admin","director","qs","contracts_manager","project_manager","site_manager","operative"].includes(role.key) ? role.key : "viewer";
         if(add.length){ const { error } = await sb.from("job_members").insert(add.map(job_id => ({ job_id, user_id:uid, job_role:jr }))); if(error) throw new Error(words(error)); }
         if(drop.length){ const { error } = await sb.from("job_members").delete().eq("user_id", uid).in("job_id", drop); if(error) throw new Error(words(error)); }
         if(ON_REGISTER(role.key)){

@@ -1,0 +1,5 @@
+-- 32_split_director_qs.sql  (already applied to SiteHUB by Claude on 2 Dec 2026 — kept here as a record)
+-- Director / QS split into Director (rank 90) and QS (rank 80), each starting with the old
+-- role's permissions (the same as a contracts manager). The old role had nobody on it and was removed.
+-- job_members' role check allows 'director' and 'qs'; join_created_job, sitehub_can_run_job
+-- and admin_update_member know the new keys. See the migration "split_director_and_qs".

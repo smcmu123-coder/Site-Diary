@@ -45,7 +45,7 @@ async function shortLink(admin: ReturnType<typeof createClient>, appUrl: string,
   return long;
 }
 
-const JOB_ROLES = ["admin", "director_qs", "contracts_manager", "project_manager", "site_manager", "operative"];
+const JOB_ROLES = ["admin", "director", "qs", "contracts_manager", "project_manager", "site_manager", "operative"];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 Deno.serve(async (req) => {
@@ -68,13 +68,13 @@ Deno.serve(async (req) => {
       if (error) throw new Error("Couldn't check your permissions: " + error.message);
       return data === true;
     };
-    // only Admins can deal with Admins and Directors / QS
+    // nobody hands out, changes or removes a role above their own (an Admin can do anything)
     const roleOk = async (roleId: string | null, target: string | null) => {
       const { data, error } = await admin.rpc("user_role_ok", { p_user: who.user!.id, p_role: roleId, p_target: target });
       if (error) throw new Error("Couldn't check your permissions: " + error.message);
       return data === true;
     };
-    const RANK_MSG = "Only an Admin can invite, change or remove Admins and Directors / QS.";
+    const RANK_MSG = "You can only invite, change or remove people at or below your own level.";
     if (!me) return reply({ error: "Invite check failed: the helper couldn't find your account (step 1). Send this message to Claude." }, 403);
     if (!me.active) return reply({ error: "Your access is switched off." }, 403);
     if (!me.company_id) return reply({ error: "Invite check failed: your account isn't linked to a company (step 2)." }, 403);
