@@ -1,4 +1,4 @@
--- 10_sign_record.sql
+-- 20_sign_record.sql
 -- Operatives read and sign toolbox talks and daily briefings from their own login.
 --
 -- Operatives can't read or change records directly (row-level security stops

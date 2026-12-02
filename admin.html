@@ -668,7 +668,7 @@ function shell(active, inner){
       <nav>${isHireOnly() ? `<a href="#/" class="on">${TI.hire}Live hire</a>` : `
         <a href="#/" class="${active === "dash" ? "on" : ""}">${ICON.dash}Dashboard</a>
         <a href="#/plant" class="${active === "fleet" ? "on" : ""}">${TI.plant}Plant</a>
-        <a href="#/staff" class="${active === "staff" ? "on" : ""}">${ICON.staff}Staff</a>
+        <a href="#/staff" class="${active === "staff" ? "on" : ""}">${ICON.staff}People</a>
         ${isAdmin() ? `<a href="#/admin" class="${active === "admin" ? "on" : ""}">${ICON.admin}Admin</a>` : ""}`}
       </nav>
       <div class="me"><b>${esc(me.full_name || me.email || "")}</b>${esc((me.role || {}).name || "")}
@@ -915,8 +915,6 @@ async function viewJob(jobId){
       ${tile("plant", "Plant", plural(plant.length, "item"), examFlag(plant))}
       ${tile("lifting", "Lifting", plural(lift.length, "item"), examFlag(lift))}
       ${tile("delays", "Delays", lostMins ? (lostDays >= 1 ? lostDays + " days delayed" : hm(lostMins) + " lost") : "No delays")}
-      ${tile("deliveries", "Deliveries", booked + " booked\n" + received + " received")}
-      ${tile("hire", "Live Hire", plural(hire.reduce((n, x) => n + hireQty(x), 0), "item") + (hire.some(x => hireWeekly(x) != null) ? "\n" + money(hire.reduce((n, x) => n + (hireWeekly(x) || 0), 0)) + " / wk" : ""))}
       ${tile("labour", "Labour", plural(labour.length, "op"))}
       ${tile("timesheets", "Timesheets", tsHours + " hrs this week")}
       ${tile("hs", "Health and Safety", (n => n ? plural(n, "item") + " overdue" : "All up to date")(hsOverdueCount(jobId)),
@@ -2097,7 +2095,7 @@ async function viewFleet(){
   const loose = FLOC.loose.filter(e => e.kind === fleetKind);
   const canEdit = manage(fleetKind) && !FLEET.error;
   return shell("fleet", `
-    <div class="title"><h1>Plant</h1><span class="sub">Company-owned kit — kept once, allocated to jobs from here</span><span class="sp"></span>
+    <div class="title"><h1>Plant</h1><span class="sub">Company-owned kit, kept once here. Project managers bring it on and off their jobs from the app.</span><span class="sp"></span>
       ${canEdit ? `<button class="btn" data-fleetadd>+ Add ${esc(noun)}</button>` : ""}</div>
     <div class="bar"><div class="seg">${FLEET_KINDS.map(([k, l]) => `<button class="${fleetKind === k ? "on" : ""}" data-fleetkind="${k}">${l} ${FLEET.items.filter(f => f.kind === k).length}</button>`).join("")}</div>
       <span class="sp"></span><div class="seg">${[["all","All"],["jobs","On a job"],["yard","In the yard"]].map(([k, l]) => `<button class="${fleetWhere === k ? "on" : ""}" data-fleetwhere="${k}">${l}</button>`).join("")}</div>
@@ -2113,12 +2111,10 @@ async function viewFleet(){
         <td>${at ? `<a href="#/job/${at.jobId}/${at.kind === "tools" ? "hire" : at.kind}">${esc(jobName(at.jobId))}</a>` : `<span class="pill">In the yard</span>`}</td>
         <td>${at ? short(at.x.onDate) : "—"}</td>
         ${kk !== "tools" ? `<td>${e ? `<span class="pill ${e.cls}">${esc(e.label)}</span>` : "—"}</td>` : ""}
-        <td class="acts">${canEdit ? `<button class="lnk" data-fleetmove="${f.id}">${at ? "Move" : "Allocate"}</button>
-          ${at ? `<button class="lnk" data-fleetyard="${f.id}">Back to yard</button>` : ""}
-          <button class="lnk" data-fleetcerts="${f.id}">Certificates${(f.docs || []).length ? " (" + new Set(f.docs.map(d => d.group || d.id)).size + ")" : ""}</button>
+        <td class="acts">${canEdit ? `<button class="lnk" data-fleetcerts="${f.id}">Certificates${(f.docs || []).length ? " (" + new Set(f.docs.map(d => d.group || d.id)).size + ")" : ""}</button>
           <button class="lnk" data-fleetedit="${f.id}">Edit</button>` : ""}<button class="lnk" data-fleethist="${f.id}">History</button></td></tr>`; }).join("")}</table>`
       : mine.length ? emptyState("Nothing matches", "Try a different search or filter.")
-      : emptyState("No " + label.toLowerCase() + " in the company list yet", "Add each owned " + noun + " once — then allocate it to jobs and move it between them from here.",
+      : emptyState("No " + label.toLowerCase() + " in the company list yet", "Add each owned " + noun + " once. Project managers then bring it on and off their jobs from the app.",
           canEdit ? `<button class="btn" data-fleetadd>+ Add ${esc(noun)}</button>` : "")}</div>`}`);
 }
 function fleetForm(f){
@@ -2789,40 +2785,86 @@ async function viewStaff(){
   await Promise.all([loadTeam(), loadWorkers()]);
   await loadAllocations();
   const manage = !!can("team", "manage"), invite = !!can("invites", "manage"), alloc = !!can("labour", "allocate") || isAdmin();
-  const jobName = id => (jobById(id) || {}).name || "";
-  const accessName = id => (S.teamJobs.find(j => j.id === id) || {}).name || "";
+  const accessName = id => (S.teamJobs.find(j => j.id === id) || {}).name || (jobById(id) || {}).name || "";
   const all = staffPeople();
   const q = staffFind.trim().toLowerCase();
-  const rows = all.filter(p => { const c = allocNow(p.id);
-      return (staffShow === "all" || (staffShow === "on" ? !!c : staffShow === "free" ? !c : !p.user))
-        && (!q || [p.name, p.trade, p.email, c ? jobName(c.jobId) : ""].some(v => String(v || "").toLowerCase().includes(q))); });
-  const onCount = all.filter(p => allocNow(p.id)).length;
-  const row = p => { const c = allocNow(p.id), n = allocNext(p.id);
+  const jobsText = p => {
+    if(p.user && SEES_ALL.includes(p.roleKey)) return "All jobs";
+    return personJobs(p).map(accessName).filter(Boolean).join(", ");
+  };
+  const rows = all.filter(p => { const js = personJobs(p);
+      return (staffShow === "all" || (staffShow === "on" ? (js.length || SEES_ALL.includes(p.roleKey)) : staffShow === "free" ? (!js.length && !SEES_ALL.includes(p.roleKey)) : !p.user))
+        && (!q || [p.name, p.trade, p.email, jobsText(p)].some(v => String(v || "").toLowerCase().includes(q))); });
+  const onCount = all.filter(p => personJobs(p).length).length;
+  const row = p => {
     const status = !p.user ? `<span class="pill">No login</span>` : !p.active ? `<span class="pill red">Access off</span>` : !p.joined ? `<span class="pill amber">Invite sent</span>` : `<span class="pill ok">Active</span>`;
-    const access = !p.user ? "—" : SEES_ALL.includes(p.roleKey) ? "All jobs" : (js => js.length ? esc(js.join(", ")) : `<span class="muted">None</span>`)(jobsOf(p.id).map(accessName).filter(Boolean));
-    return `<tr class="${p.user && !p.active ? "off" : ""}"><td><b>${esc(p.name || "—")}</b>${p.user && p.id === S.me.id ? ` <span class="muted">(you)</span>` : ""}<span class="sub2">${esc(p.trade || "")}</span></td>
-      <td>${c ? `<a href="#/job/${c.jobId}/calendar">${esc(jobName(c.jobId))}</a><span class="sub2">since ${short(c.x.onDate)}</span>` : `<span class="muted">Not allocated</span>`}</td>
-      <td>${n ? (n.jobId ? `<b>${esc(jobName(n.jobId))}</b><span class="sub2">from ${short(n.date)}</span>` : `<span class="sub2" style="margin:0">Off ${esc(jobName(c ? c.jobId : ""))} ${short(n.date)}</span>`) : "—"}</td>
-      <td>${access}</td><td>${status}</td>
-      <td class="acts">${alloc ? `<button class="lnk" data-alloc="${p.id}">${c ? "Move" : "Allocate"}</button>` : ""}<button class="lnk" data-allochist="${p.id}">History</button>
-        ${p.user ? (manage || can("labour", "allocate") ? `<button class="lnk" data-manage="${p.id}">Manage</button>` : "") : (can("labour", "manage") === "all" ? `<button class="lnk" data-wedit="${p.id}">Edit</button>` : "")}</td></tr>`; };
+    const jt = jobsText(p);
+    const canEdit = p.user ? (manage || alloc) : can("labour", "manage") === "all";
+    return `<tr class="${p.user && !p.active ? "off" : ""}">
+      <td><b>${esc(p.name || "—")}</b>${p.user && p.id === S.me.id ? ` <span class="muted">(you)</span>` : ""}<span class="sub2">${esc(p.email || "")}</span></td>
+      <td>${esc(p.user ? (p.roleName || "") : (p.trade || "Labour"))}</td>
+      <td>${jt ? esc(jt) : `<span class="muted">No job</span>`}</td>
+      <td>${status}</td>
+      <td class="acts">${canEdit ? (p.user ? `<button class="lnk" data-manage="${p.id}">Manage</button>` : `<button class="lnk" data-wjobs="${p.id}">Jobs</button> <button class="lnk" data-wedit="${p.id}">Edit</button>`) : ""}</td></tr>`;
+  };
   return shell("staff", `
-    <div class="title"><h1>Staff</h1><span class="sub">${plural(all.length, "person")} · ${onCount} on a job</span><span class="sp"></span>
+    <div class="title"><h1>People</h1><span class="sub">${plural(all.length, "person")} · ${onCount} on a job</span><span class="sp"></span>
       ${can("labour", "manage") === "all" && !(WORKERS && WORKERS.error) ? `<button class="btn line" data-wadd>+ Add someone without a login</button>` : ""}
       ${invite ? `<button class="btn" data-invite>+ Invite someone</button>` : ""}</div>
-    <div class="bar"><div class="seg">${[["all","Everyone"],["on","On a job"],["free","Not allocated"],["nologin","No login"]].map(([k, l]) =>
+    <div class="bar"><div class="seg">${[["all","Everyone"],["on","On a job"],["free","No job"],["nologin","No login"]].map(([k, l]) =>
       `<button class="${staffShow === k ? "on" : ""}" data-staffshow="${k}">${l}</button>`).join("")}</div><span class="sp"></span>
-      <input class="in" style="max-width:260px" type="search" placeholder="Search name, trade or job" data-stafffind value="${esc(staffFind)}"></div>
+      <input class="in" style="max-width:260px" type="search" placeholder="Search name, role or job" data-stafffind value="${esc(staffFind)}"></div>
     ${WORKERS && WORKERS.error ? `<p class="fn" style="margin:0 0 12px">${esc(WORKERS.error)}</p>` : ""}
-    <div class="panel">${rows.length ? `<table class="t"><tr><th>Name</th><th>Working on</th><th>Next move</th><th>App access</th><th>Status</th><th></th></tr>
+    <p class="muted" style="margin:0 0 12px">Put someone on as many jobs as they need. In the app they swap between them from the job name at the top of the Project page.</p>
+    <div class="panel">${rows.length ? `<table class="t"><tr><th>Name</th><th>Role</th><th>Jobs</th><th>Status</th><th></th></tr>
       ${rows.map(row).join("")}</table>` : emptyState(all.length ? "Nobody matches" : "Nobody yet", all.length ? "Try a different search or filter." : "")}</div>`);
+}
+/* the jobs someone is on: app access for people with a login, the job's labour register for everyone else */
+function personJobs(p){
+  if(p.user) return jobsOf(p.id);
+  return [...new Set((ALLOC.by[p.id] || []).filter(e => isOn(e.x, today())).map(e => e.jobId))];
+}
+/* office roles see every job and don't go on a labour register */
+const ON_REGISTER = key => !SEES_ALL.includes(key);
+/* keep each job's labour register in step with the jobs someone is on, so the
+   diary, the timesheet and briefing sign-off all know they're there */
+async function syncLabourJobs(person, jobIds){
+  const t = today();
+  const cur = (ALLOC.by[person.id] || []).filter(e => isOn(e.x, t) || (e.x.onDate || "") > t);
+  for(const e of cur){
+    if(jobIds.includes(e.jobId)) continue;
+    await loadItems(e.jobId);
+    if((e.x.onDate || "") > t) await deleteItem(e.jobId, "labour", e.x.id);
+    else await saveItem(e.jobId, "labour", Object.assign({}, e.x, { offDate:t }));
+  }
+  for(const jobId of jobIds){
+    if(cur.some(e => e.jobId === jobId)) continue;
+    await loadItems(jobId);
+    await saveItem(jobId, "labour", { id:newId("lb"), name:person.name, trade:person.trade || "", company:person.company || "",
+      phone:person.phone || "", email:person.email || "", onDate:t, offDate:"", staffId:person.id });
+  }
+}
+function workerJobsForm(w){
+  const person = staffPeople().find(p => p.id === w);
+  if(!person) return;
+  const chosen = personJobs(person).slice();
+  modal(`<h3>${esc(person.name)}</h3><p class="lead">Which jobs they're on. They go onto each job's labour register from today, and come off any you untick.</p>
+    <div class="f"><label>Jobs</label>${jobChips(chosen)}</div>
+    <p class="err" hidden></p>
+    <div class="acts"><button class="btn ghost" data-no>Cancel</button><button class="btn" data-yes>Save</button></div>`, (d, close) => {
+    bindChips(d, chosen);
+    d.querySelector("[data-no]").onclick = close;
+    d.querySelector("[data-yes]").onclick = async () => {
+      const btn = d.querySelector("[data-yes]"); btn.disabled = true;
+      try{ await syncLabourJobs(person, chosen); close(); toast("Saved"); route(); }
+      catch(e){ btn.disabled = false; const er = d.querySelector(".err"); er.textContent = e.message || words(e); er.hidden = false; }
+    };
+  });
 }
 function bindStaff(){
   const i = $("[data-invite]"); if(i) i.onclick = inviteForm;
   document.querySelectorAll("[data-manage]").forEach(b => b.onclick = () => manageForm(b.dataset.manage));
-  const person = id => staffPeople().find(p => p.id === id);
-  document.querySelectorAll("[data-alloc]").forEach(b => b.onclick = () => allocForm(person(b.dataset.alloc)));
-  document.querySelectorAll("[data-allochist]").forEach(b => b.onclick = () => allocHistory(person(b.dataset.allochist)));
+  document.querySelectorAll("[data-wjobs]").forEach(b => b.onclick = () => workerJobsForm(b.dataset.wjobs));
   document.querySelectorAll("[data-staffshow]").forEach(b => b.onclick = () => { staffShow = b.dataset.staffshow; route(); });
   const wa = $("[data-wadd]"); if(wa) wa.onclick = () => workerForm(null);
   document.querySelectorAll("[data-wedit]").forEach(b => b.onclick = () => workerForm(WORKERS.items.find(w => w.id === b.dataset.wedit)));
@@ -2836,7 +2878,8 @@ async function invoke(body){
   return data || {};
 }
 function jobChips(chosen){
-  return `<div class="chips">${S.teamJobs.map(j => `<button type="button" class="${chosen.includes(j.id) ? "on" : ""}" data-chip="${j.id}">${esc(j.name)}</button>`).join("") || "No jobs yet."}</div>`;
+  const jobs = (S.teamJobs && S.teamJobs.length ? S.teamJobs : S.jobs).filter(j => j.status !== "archived");
+  return `<div class="chips">${jobs.map(j => `<button type="button" class="${chosen.includes(j.id) ? "on" : ""}" data-chip="${j.id}">${esc(j.name)}</button>`).join("") || "No jobs yet."}</div>`;
 }
 function bindChips(d, arr){
   d.querySelectorAll("[data-chip]").forEach(b => b.onclick = () => {
@@ -2866,7 +2909,16 @@ function inviteForm(){
       try{
         const r = await invoke({ action:"invite", email:v("email"), full_name:v("first") + " " + v("last"), role_key:v("role"),
           job_ids:chosen, redirect_to:location.origin + location.pathname.replace(/admin\.html$/, "") });
-        close(); toast(r.message || "Invite sent"); route();
+        close(); toast(r.message || "Invite sent");
+        if(chosen.length && ON_REGISTER(v("role"))){
+          try{
+            await Promise.all([loadTeam(), loadAllocations()]);
+            const em = v("email").toLowerCase();
+            const person = staffPeople().find(x => x.user && String(x.email || "").toLowerCase() === em);
+            if(person) await syncLabourJobs(person, chosen);
+          }catch(e){ toast("Invite sent — add them to the labour register from the job if they don't show in the diary"); }
+        }
+        route();
       }catch(e){ btn.disabled = false; btn.textContent = "Send invite"; err(e.message); }
     };
   });
@@ -2901,6 +2953,11 @@ function manageForm(uid){
         const jr = ["admin","director_qs","contracts_manager","project_manager","site_manager","operative"].includes(role.key) ? role.key : "viewer";
         if(add.length){ const { error } = await sb.from("job_members").insert(add.map(job_id => ({ job_id, user_id:uid, job_role:jr }))); if(error) throw new Error(words(error)); }
         if(drop.length){ const { error } = await sb.from("job_members").delete().eq("user_id", uid).in("job_id", drop); if(error) throw new Error(words(error)); }
+        if(ON_REGISTER(role.key)){
+          if(!ALLOC) await loadAllocations();
+          const person = staffPeople().find(x => x.id === uid);
+          if(person) await syncLabourJobs(person, chosen);
+        }
       }
     }, "Saved");
     const act = d.querySelector("[data-active]");
