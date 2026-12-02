@@ -83,9 +83,9 @@ main > .content{flex:1}
 .jc .state .ico{width:15px;height:15px}
 .jc .state.ok{color:var(--green)} .jc .state.warn{color:var(--red)}
 .jc .jb{padding:16px 18px 18px;display:flex;flex-direction:column;gap:14px;flex:1}
-.jks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line)}
+.jks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line)}
 .jk{padding:10px 12px;background:var(--tint);border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}
-.jk:nth-child(4n){border-right:none} .jk:nth-last-child(-n+4){border-bottom:none}
+.jk:nth-child(5n){border-right:none} .jk:nth-last-child(-n+5){border-bottom:none}
 .jk span{display:block;font-size:10.5px;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jk b{display:block;font-size:20px;font-weight:600;color:var(--blue);line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jk em{display:block;font-style:normal;font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -242,7 +242,7 @@ body.busy main .content{opacity:.6;transition:opacity .2s .15s}
 .st .ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:#fff;color:var(--green);flex:none;margin-bottom:4px}
 .st .ic .ico{width:30px;height:30px}
 /* the day at a glance (key facts) */
-.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--line);margin:0 0 26px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line);margin:0 0 26px}
 .kpi{padding:12px 16px;background:var(--tint);border-right:1px solid var(--line);min-width:0}
 .kpi:last-child{border-right:none}
 .kpi span{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -266,6 +266,9 @@ body.busy main .content{opacity:.6;transition:opacity .2s .15s}
 .attn li .when{color:var(--ink-3);font-size:13px;white-space:nowrap;min-width:92px;text-align:right}
 .attn .clear{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);color:var(--green);font-weight:600;font-size:14px;background:var(--tint)}
 .sectiles.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sectiles.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:1150px){ .sectiles.five{grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media (max-width:900px){ .sectiles.five{grid-template-columns:repeat(2,minmax(0,1fr))} }
 .stat.warn{background:var(--red-50)} .stat.warn span,.stat.warn b{color:var(--red)}
 .pill.env{background:#E4EEF6;color:var(--blue)}
 img.sig{height:34px;max-width:140px;object-fit:contain;display:block;background:#fff}
@@ -708,10 +711,7 @@ async function viewDashboard(){
     const hs = hsOverdueCount(id);
     const flags = [];
     if(exams) flags.push(plural(exams, "exam") + " overdue");
-    if(hs) flags.push(plural(hs, "H&S item") + " overdue");
-    if(late) flags.push(plural(late, "delivery") + " late");
-    if(cur && unsigned) flags.push(unsigned + " to sign RAMS");
-    if(!cur) flags.push("No RAMS");
+    if(hs) flags.push(plural(hs, "form") + " overdue");
     if(prog && prog.over) flags.push("Past completion date");
     return { ops:list(id, "labour").filter(onSite).length, plant:plant.length, lift:lift.length,
       hireN:hire.reduce((n, r) => n + hireQty(r.x), 0), hireW:hire.reduce((n, r) => n + (hireWeekly(r.x) || 0), 0), hirePriced:hire.some(r => hireWeekly(r.x) != null),
@@ -733,13 +733,10 @@ async function viewDashboard(){
       <div class="jb">
         <div class="jks">
           ${cell("Ops on site", s.ops)}
-          ${cell("Plant on site", s.plant, s.lift ? s.lift + " lifting" : "")}
-          ${cell("Live hire", s.hirePriced ? money(s.hireW) : s.hireN, s.hirePriced ? plural(s.hireN, "item") + " · per week" : plural(s.hireN, "item"))}
-          ${cell("Deliveries", s.due + s.late ? (s.due + s.late) + " due" : s.booked + " booked", s.late ? s.late + " late" : s.due ? "today" : "", s.late)}
-          ${cell("Hours", s.hrs, "this week")}
+          ${cell("Plant on site", s.plant)}
+          ${cell("Timesheets", s.hrs + " hrs", "this week")}
           ${cell("Delays", days(s.lostMins), s.lostWeekMins ? hm(s.lostWeekMins) + " this week" : "time lost", s.lostWeekMins > 0)}
-          ${cell("H&amp;S overdue", s.hs, s.hs ? "to catch up" : "all up to date", s.hs)}
-          ${cell("RAMS", s.cur ? "Rev " + esc(revText(s.cur)) : "None", s.cur ? (s.unsigned ? s.unsigned + " still to sign" : "everyone signed") : (can("rams", "create") ? "upload one" : "not uploaded yet"), !s.cur || s.unsigned)}
+          ${cell("Overdue forms", s.hs, s.hs ? "to catch up" : "all up to date", s.hs)}
         </div>
         ${s.prog ? `<div class="jp"><div class="jpl"><span>Programme</span><b>${s.prog.over ? "Past completion — " + nice(j.end_date) : "Week " + s.prog.week + " of " + s.prog.weeks}</b>
             <em>${s.prog.over ? "" : s.prog.left + " days to completion"}</em></div>
@@ -753,7 +750,7 @@ async function viewDashboard(){
   return shell("dash", `
     <div class="title"><h1>Jobs</h1><span class="sub">${plural(live.length, "live job")}</span><span class="sp"></span>
       ${S.jobs.some(j => j.status === "archived") ? `<a class="lnk" href="#/archived">Archived jobs</a>` : ""}<span class="today">${dateNow}</span></div>
-    ${live.length ? `<div class="kpis">${kpi("Live jobs", live.length)}${kpi("Ops on site", tot.ops)}${kpi("Machines on site", tot.plant)}${kpi("Live hire / week", money(tot.hireW))}${kpi("Exams overdue", tot.exams, true)}${kpi("H&amp;S overdue", tot.hs, true)}</div>` : ""}
+    ${live.length ? `<div class="kpis">${kpi("Live jobs", live.length)}${kpi("Ops on site", tot.ops)}${kpi("Machines on site", tot.plant)}${kpi("Exams overdue", tot.exams, true)}${kpi("Overdue forms", tot.hs, true)}</div>` : ""}
     <div class="jobcards">
       ${S2.map(card).join("")}
       ${can("jobs", "create") ? `<button class="jt new" data-newjob><span class="plus">+</span><span class="n">Create new job</span></button>` : ""}
@@ -901,29 +898,23 @@ async function viewJob(jobId){
   [["plant","Plant"],["lifting","Lifting"]].forEach(([k]) => list(jobId, k).filter(onSite).forEach(x => { const e = examState(x);
     if(e && e.cls !== "ok") attn.push({ cls:e.cls, sort:x.examDate, href:k, tag:e.cls === "red" ? "Exam overdue" : "Exam due",
       what:`<b>${esc(x.item)}</b>${x.fleetNo || x.idNo ? " · " + esc(x.fleetNo || x.idNo) : ""}`, when:nice(x.examDate) }); }));
-  dels.forEach(d => { const st = deliveryState(d);
-    if(st.key === "overdue" || st.key === "today") attn.push({ cls:st.key === "overdue" ? "red" : "amber", sort:d.dueDate, href:"deliveries",
-      tag:st.key === "overdue" ? "Delivery overdue" : "Delivery today",
-      what:`<b>${esc(d.description || d.type)}</b>${d.supplier ? " from " + esc(d.supplier) : ""}`,
-      when:short(d.dueDate) + (d.dueTime && d.dueTime !== "none" ? " " + esc(d.dueTime) : "") }); });
   attn.sort((a, b) => (a.cls === b.cls ? 0 : a.cls === "red" ? -1 : 1) || String(a.sort).localeCompare(String(b.sort)));
   return shell("dash", `
     <div class="crumbs"><a href="#/">Dashboard</a> › ${esc(job.name)}</div>
     <div class="jobbar">${esc(job.name)}<span class="ref">${esc([job.code, job.principal_contractor].filter(Boolean).join(" · "))}</span>
       <span class="sp"></span>${can("jobs", "edit") ? `<button class="lnk" data-editjob="${jobId}">Edit job details</button>` : ""}</div>
-    <div class="sectiles">
-      ${tile("plant", "Plant", plural(plant.length, "item"), examFlag(plant))}
-      ${tile("lifting", "Lifting", plural(lift.length, "item"), examFlag(lift))}
-      ${tile("delays", "Delays", lostMins ? (lostDays >= 1 ? lostDays + " days delayed" : hm(lostMins) + " lost") : "No delays")}
-      ${tile("labour", "Labour", plural(labour.length, "op"))}
+    <div class="sectiles five">
+      ${tile("plant", "Plant on site", plural(plant.length, "machine"), examFlag(plant))}
+      ${tile("labour", "Ops on site", plural(labour.length, "op"))}
       ${tile("timesheets", "Timesheets", tsHours + " hrs this week")}
-      ${tile("hs", "Health and Safety", (n => n ? plural(n, "item") + " overdue" : "All up to date")(hsOverdueCount(jobId)),
+      ${tile("delays", "Delays", lostMins ? (lostDays >= 1 ? lostDays + " days delayed" : hm(lostMins) + " lost") : "No delays")}
+      ${tile("hs", "Overdue forms", (n => n ? plural(n, "form") + " overdue" : "All up to date")(hsOverdueCount(jobId)),
         hsOverdueCount(jobId) ? `<span class="flag red">Overdue</span>` : "")}
     </div>
     <div class="attn panel"><h2>Needs attention</h2>${attn.length
       ? `<ul>${attn.map(a => `<li class="${a.cls}">${TI.alert}<span class="tag">${a.tag}</span><span class="what">${a.what}</span><span class="when">${a.when}</span>
           <a class="lnk" href="#/job/${jobId}/${a.href}">Open</a></li>`).join("")}</ul>`
-      : `<div class="clear">${TI.ok}Nothing overdue — exams and today's deliveries are all in hand.</div>`}</div>`);
+      : `<div class="clear">${TI.ok}Nothing overdue — plant examinations are all in hand.</div>`}</div>`);
 }
 
 /* ------------------------------------------------- registers (generic) */
@@ -1608,7 +1599,7 @@ function bindHavsTools(){
 const HS_SECTIONS = [
   ["briefings","Daily Activity Briefings"],["excavations","Excavation Inspections"],["havs","HAVs Records"],
   ["plant","Plant Inspections"],["puwer","PUWER Inspections"],["loler","LOLER Inspections"],
-  ["toolbox","Toolbox Talks"],["rams","RAMS"],["tempworks","Temporary Works"]
+  ["toolbox","Toolbox Talks"]
 ];
 function hsTileState(jobId, key){
   const n = (form) => doneRecs(jobId, form).length;
@@ -3056,9 +3047,7 @@ async function route(){
           await loadItems(id, wasFresh);
           if(sec === "calendar"){ html = labourCalendar(id); bind = () => bindCalendar(id); }
           else if(REG[sec]){ html = registerView(id, sec); bind = () => bindRegister(id, sec); }
-          else if(sec === "hire"){ html = hireView(id); bind = bindHire; }
           else if(sec === "delays"){ html = delaysView(id); }
-          else if(sec === "deliveries"){ html = deliveriesView(id); bind = () => bindDeliveries(id); }
           else if(sec === "timesheets"){ html = timesheetsView(id); bind = bindTimesheets; }
           else if(sec === "hs"){
             const sub = h[3] || "";
