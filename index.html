@@ -812,6 +812,35 @@ body.isdemo .app{padding-top:76px}
              inset 0 1px 0 rgba(255,255,255,.75);
   transition:opacity .25s ease, transform .25s ease}
 .navpill.hidden{opacity:0;pointer-events:none;transform:translate(-50%,20px)}
+/* contracts manager's jobs dashboard */
+.jdk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.jdk div{background:var(--card,#fff);border-radius:14px;padding:12px 14px;box-shadow:0 1px 0 var(--line-2)}
+.jdk span{display:block;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.jdk b{display:block;font-size:26px;font-weight:700;color:var(--ink);margin-top:2px;font-variant-numeric:tabular-nums}
+.jdk .warn b{color:var(--bad)}
+.jcard{display:block;width:100%;text-align:left;border-radius:18px;overflow:hidden;margin:0 0 14px;
+  background:var(--card,#fff);box-shadow:0 0 0 1.5px var(--green), 0 6px 18px rgba(12,22,15,.06);
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1)}
+.jcard:active{transform:scale(.98)}
+.jcard .jh{background:var(--green);color:#fff;padding:14px 16px;display:flex;gap:10px;align-items:flex-start}
+.jcard .jh b{display:block;font-size:17px;font-weight:750;letter-spacing:.02em;text-transform:uppercase;line-height:1.2}
+.jcard .jh em{display:block;font-style:normal;font-size:13px;opacity:.85;margin-top:3px}
+.jcard .st{flex:none;margin-left:auto;background:#fff;color:var(--green);font-size:12.5px;font-weight:700;border-radius:999px;padding:6px 10px;white-space:nowrap}
+.jcard .st.warn{color:var(--bad)}
+.jcard .jk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line-2);margin:14px 14px 0;border-radius:10px;overflow:hidden}
+.jcard .jk div{background:var(--paper);padding:10px 10px 9px;min-width:0}
+.jcard .jk span{display:block;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);line-height:1.25;min-height:2.5em}
+.jcard .jk b{display:block;font-size:20px;font-weight:700;color:var(--green);margin-top:2px;font-variant-numeric:tabular-nums}
+.jcard .jk em{display:block;font-style:normal;font-size:11.5px;color:var(--ink-3)}
+.jcard .jk .warn b{color:var(--bad)}
+.jcard .jp{padding:12px 16px 16px}
+.jcard .jp .l{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.jcard .jp .l span{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.jcard .jp .l b{font-weight:700}
+.jcard .jp .l em{font-style:normal;font-size:13px;color:var(--ink-3)}
+.jcard .bar{height:8px;border-radius:99px;background:var(--line-2);overflow:hidden}
+.jcard .bar i{display:block;height:100%;border-radius:99px;background:var(--green)}
+.jcard .flags{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 14px;margin-top:-4px}
 /* pull down from the top to refresh: the page follows the finger, the CGC
    letters draw in with the pull, then flow while it refreshes */
 .ptr{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 14px);height:44px;z-index:0;
@@ -1635,6 +1664,7 @@ html{ overscroll-behavior-y:none }
 <div class="navbase" id="navbase" aria-hidden="true"></div>
 <nav class="navpill" id="navpill" aria-label="Sections">
   <span class="navslide" id="navslide"></span>
+  <button data-nav="jobs" aria-label="Jobs"></button>
   <button data-nav="home" aria-label="Home"></button>
   <button data-nav="plan" aria-label="Calendar"></button>
   <button data-nav="project" aria-label="Project"><i class="navdot" id="navdot"></i></button>
@@ -2162,7 +2192,7 @@ function viewAllowed(name){ return !FEATURE_VIEWS[name] || featureOn(FEATURE_VIE
 /* Bumped whenever the file is rebuilt, so it is possible to tell at a glance
    on the settings screen whether a device is running the latest copy or a
    cached one. */
-const APP_BUILD = "2026-12-02-pull2";
+const APP_BUILD = "2026-12-02-jobs";
 
 const LOGO = "data:image/png;base64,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";
 
@@ -6669,6 +6699,7 @@ const ICONS = {
 
 /* which section of the app a screen belongs to */
 const SECTION = {
+  jobs:"jobs",
   home:"home", plan:"plan",
   project:"project", pack:"project", plant:"project", tools:"project", item:"project",
   deliveries:"project", delivery:"project", deltotals:"project", exchange:"project", job:"project",
@@ -6680,19 +6711,25 @@ const SECTION = {
   settings:"profile", team:"profile"
 };
 
-const NAV_ORDER = ["home","plan","project","profile"].filter(k => k!=="plan" || featureOn("calendar"));
-const NAV_LABEL = { home:"Today", plan:"Calendar", project:"Project", profile:"Profile" };
+/* Contracts managers, directors and admins look after several jobs: they get a
+   Jobs dashboard first, the same overview as the admin hub. */
+const DASH_ROLES = ["admin", "director_qs", "contracts_manager"];
+function isDashRole(){ const u = window.sitehubAuth && sitehubAuth.user; return !!u && DASH_ROLES.includes(u.role); }
+let NAV_ORDER = ["home","plan","project","profile"].filter(k => k!=="plan" || featureOn("calendar"));
+const NAV_LABEL = { jobs:"Jobs", home:"Today", plan:"Calendar", project:"Project", profile:"Profile" };
 
 /* Built once and left alone, so the indicator can slide rather than jump. */
 function initNav(){
   const bar = document.getElementById("navpill");
+  NAV_ORDER = (isDashRole() ? ["jobs"] : []).concat(["home","plan","project","profile"].filter(k => k!=="plan" || featureOn("calendar")));
   bar.style.gridTemplateColumns = "repeat(" + NAV_ORDER.length + ",1fr)";
   document.getElementById("navslide").style.width = "calc((100% - 14px) / " + NAV_ORDER.length + ")";
   bar.querySelectorAll("button").forEach(b=>{
     const k = b.dataset.nav;
     if(!NAV_ORDER.includes(k)){ b.remove(); return; }
     b.innerHTML = (k==="project" ? `<i class="navdot" id="navdot"></i>` : "")
-      + ICONS[k==="home"?"home":k==="plan"?"calendar":k==="project"?"crane":"person"]
+      + (k==="jobs" ? `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>`
+        : ICONS[k==="home"?"home":k==="plan"?"calendar":k==="project"?"crane":"person"])
       + `<span>${NAV_LABEL[k]}</span>`;
     b.onclick = () => go(k==="profile" ? "settings" : k);
   });
@@ -8301,6 +8338,7 @@ function render(){
   else if(view.name==="vo") app.innerHTML = voView();
   else if(view.name==="timesheet") app.innerHTML = timesheetView();
   else if(view.name==="outstanding") app.innerHTML = outstandingView();
+  else if(view.name==="jobs") app.innerHTML = jobsDashView();
   else if(view.name==="photos") app.innerHTML = photosView();
   else if(view.name==="team") app.innerHTML = teamView();
   else if(view.name==="settings"){
@@ -11475,6 +11513,7 @@ function blankJob(){
 /* Switching job changes what every screen is looking at. Nothing is moved or
    copied — each record already carries the job it belongs to. */
 function switchJob(name){
+  if(name && name === DB.job && isDashRole()){ go("project"); return; }
   if(!name || name === DB.job) return;
   DB.jobStart = DB.jobStart || {};
   DB.jobStart[DB.job] = DB.startDate;        /* leave the old one as it was */
@@ -13253,6 +13292,87 @@ function photosView(){
       <div class="pg">${groups[d].map(p => `<div class="ph"><img src="${p.src}" alt="${esc(p.rec ? sheetTitleFor(p.rec) : "Photo")}" data-taken="${p.takenAt||""}" loading="lazy"></div>`).join("")}</div>`).join("")}`;
 }
 
+/* --------------------------------------------------------- jobs dashboard --
+   Every live job as a card, worked out the same way as the job's own screens:
+   ops and plant on site, timesheet hours this week, delays, overdue forms and
+   the programme. Tap a card to go into that job; Jobs in the bar comes back. */
+function withJob(name, fn){
+  const keep = DB.job, keepStart = DB.startDate;
+  DB.job = name; DB.startDate = (DB.jobStart || {})[name] || keepStart;
+  try{ return fn(); } finally { DB.job = keep; DB.startDate = keepStart; }
+}
+function jobSummary(name){
+  const meta = (syncCfg().jobMeta || {})[name] || {};
+  const t = todayISO(), ws = weekStart(t);
+  return withJob(name, () => {
+    let hrs = 0, lost = [], overdue = 0, exams = 0;
+    try{ hrs = timesheetWeek(ws, { register:true }).people.reduce((n, p) => n + (p.total || 0), 0); }catch(e){}
+    try{ lost = allDelays().filter(x => x.counted); }catch(e){}
+    try{ overdue = missedDays().reduce((n, d) => n + d.owed.length, 0); }catch(e){}
+    try{ exams = lolerAlerts().length + liftingAlerts().length; }catch(e){}
+    let prog = null;
+    const start = meta.start || (DB.jobStart || {})[name] || "", end = meta.end || "";
+    if(start && end && end > start){
+      const total = daysBetween(start, end), gone = Math.min(total, Math.max(0, daysBetween(start, t)));
+      prog = { pct:Math.round(gone / total * 100), week:Math.max(1, Math.ceil((gone + 1) / 7)), weeks:Math.max(1, Math.ceil(total / 7)),
+        left:Math.max(0, daysBetween(t, end)), over:t > end, end };
+    }
+    const flags = [];
+    if(exams) flags.push(exams + " exam" + (exams === 1 ? "" : "s") + " overdue");
+    if(overdue) flags.push(overdue + " form" + (overdue === 1 ? "" : "s") + " overdue");
+    if(prog && prog.over) flags.push("Past completion date");
+    return { name, meta, ops:currentLabour().length, plant:currentPlant().length, hrs:Math.round(hrs * 100) / 100,
+      lostMins:lost.reduce((n, x) => n + x.mins, 0), lostWeekMins:lost.filter(x => x.date >= ws).reduce((n, x) => n + x.mins, 0),
+      overdue, exams, prog, flags };
+  });
+}
+function daysBetween(a, b){ return Math.round((parse(b) - parse(a)) / 86400000); }
+function jobsDashView(){
+  const meta = syncCfg().jobMeta || {};
+  const names = allJobs().filter(n => !["archived", "deleted"].includes((meta[n] || {}).status));
+  const rows = names.map(jobSummary);
+  const lostTxt = m => !m ? "None" : m >= 540 ? (Math.round(m / 540 * 10) / 10) + " days" : hm(m);
+  const tot = rows.reduce((a, r) => ({ ops:a.ops + r.ops, plant:a.plant + r.plant, overdue:a.overdue + r.overdue, exams:a.exams + r.exams }),
+    { ops:0, plant:0, overdue:0, exams:0 });
+  const cell = (label, value, sub, warn) => `<div class="${warn ? "warn" : ""}"><span>${label}</span><b>${value}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
+  const card = r => {
+    const ok = !r.flags.length;
+    return `<button class="jcard" data-dashjob="${esc(r.name)}">
+      <div class="jh"><div style="min-width:0"><b>${esc(r.name)}</b><em>${esc([r.meta.code, r.meta.pc].filter(Boolean).join(" · ") || "&nbsp;")}</em></div>
+        <span class="st ${ok ? "" : "warn"}">${ok ? "&#10003; On track" : r.flags.length + " to look at"}</span></div>
+      <div class="jk">
+        ${cell("Ops on site", r.ops)}
+        ${cell("Plant on site", r.plant)}
+        ${cell("Timesheets", r.hrs + " hrs", "this week")}
+        ${cell("Delays", lostTxt(r.lostMins), r.lostWeekMins ? hm(r.lostWeekMins) + " this week" : "time lost", r.lostWeekMins > 0)}
+        ${cell("Overdue forms", r.overdue, r.overdue ? "to catch up" : "all up to date", r.overdue)}
+        ${cell("Exams due", r.exams, r.exams ? "overdue" : "all in date", r.exams)}
+      </div>
+      <div class="jp">${r.prog
+        ? `<div class="l"><span>Programme</span><b>${r.prog.over ? "Past completion — " + esc(shortDate(r.prog.end)) : "Week " + r.prog.week + " of " + r.prog.weeks}</b>
+            ${r.prog.over ? "" : `<em>${r.prog.left} days to completion</em>`}</div><div class="bar"><i style="width:${r.prog.pct}%"></i></div>`
+        : `<div class="l"><span>Programme</span><em>Add start and completion dates to the job in the admin hub to track it</em></div>`}</div>
+      ${r.flags.length ? `<div class="flags">${r.flags.map(f => `<span class="pill red">${esc(f)}</span>`).join("")}</div>` : ""}
+    </button>`;
+  };
+  const c = syncCfg();
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const firstName = (cfg().user.name || (window.sitehubAuth && sitehubAuth.user && sitehubAuth.user.name) || "").split(" ")[0];
+  return `<div class="hm"><div class="hd"><div class="hd-top"><div>
+      <div class="over">Week commencing ${shortDate(weekStart(todayISO()))}</div>
+      <h1>${greet}${firstName ? ", " + esc(firstName) : ""}</h1>
+      <div style="font-size:14px;color:var(--ink-3);margin-top:6px">${names.length} live job${names.length === 1 ? "" : "s"}${c.lastPull ? " · updated " + timeOnly(c.lastPull) : ""}</div>
+    </div></div></div></div>
+    <div class="jdk">
+      <div><span>Ops on site</span><b>${tot.ops}</b></div>
+      <div><span>Machines on site</span><b>${tot.plant}</b></div>
+      <div class="${tot.overdue ? "warn" : ""}"><span>Overdue forms</span><b>${tot.overdue}</b></div>
+      <div class="${tot.exams ? "warn" : ""}"><span>Exams overdue</span><b>${tot.exams}</b></div>
+    </div>
+    ${rows.length ? rows.map(card).join("") : `<div class="card"><h3>No jobs yet</h3><p>Jobs set up in the admin hub appear here.</p></div>`}`;
+}
+
 function timesheetView(){
   const ws = view.week || weekStart(todayISO());
   const { days, people } = timesheetWeek(ws, { register:true });
@@ -13998,6 +14118,10 @@ function bind(){
     try{ await installPrompt.userChoice; }catch(e){}
     installPrompt = null; render();
   };
+  app.querySelectorAll("[data-dashjob]").forEach(b => b.onclick = () => {
+    const name = b.getAttribute("data-dashjob");
+    if(name === DB.job) go("project"); else switchJob(name);
+  });
   const attSend = app.querySelector("[data-attsend]");
   if(attSend) attSend.onclick = async ()=>{
     saveDraft();
@@ -16624,8 +16748,12 @@ async function cloudJobs(){
   const cl = cloudClient(), c = syncCfg();
   const known = sitehubAuth.can ? sitehubAuth.can("jobs", "create") : null;
   const mayCreate = known === null ? ((sitehubAuth.user && sitehubAuth.user.rank) || 0) >= 70 : !!known;
-  const { data, error } = await cl.from("jobs").select("id, code, name, status").order("created_at");
+  let { data, error } = await cl.from("jobs").select("id, code, name, status, principal_contractor, start_date, end_date").order("created_at");
+  if(error && /column/i.test(error.message || "")) ({ data, error } = await cl.from("jobs").select("id, code, name, status").order("created_at"));
   if(error) throw error;
+  /* code, client and programme dates for the contracts manager's dashboard */
+  c.jobMeta = {};
+  (data || []).forEach(j => { c.jobMeta[j.name] = { code:j.code || "", pc:j.principal_contractor || "", start:j.start_date || "", end:j.end_date || "", status:j.status || "" }; });
   /* a job deleted in the console leaves a marker: take it off this device
      rather than putting it back */
   const gone = new Set((data || []).filter(j => j.status === "deleted").map(j => j.id));
@@ -18536,6 +18664,7 @@ if(!DB.events) DB.events = [];
   await flushSave();
   await launchStep(6);
   initNav();
+  if(isDashRole() && view.name === "home") view = { name:"jobs" };
   await launchStep(7);
   await launchStep(8);
   render();
