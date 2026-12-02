@@ -3059,10 +3059,19 @@ function inviteForm(){
       const btn = d.querySelector("[data-mklink]"); btn.disabled = true; btn.textContent = "Making the link…"; err("");
       const base = { email:v("email"), redirect_to:location.origin + location.pathname.replace(/admin\.html$/, "") };
       let first = null;
-      try{
-        await invoke(Object.assign({ action:"invite", full_name:v("first") + " " + v("last"), role_key:v("role"), job_ids:chosen,
-          send_email:false, no_email:true }, base));
-      }catch(e){ first = e; }   /* sending the email can fail with no email set up — the invite may still be made */
+      /* the invite is only recorded once its email step finishes, and a slow mail
+         server times that out about half the time — so try it up to three times */
+      for(let i = 0; i < 3; i++){
+        try{
+          await invoke(Object.assign({ action:"invite", full_name:v("first") + " " + v("last"), role_key:v("role"), job_ids:chosen,
+            send_email:false, no_email:true }, base));
+          first = null; break;
+        }catch(e){
+          first = e;
+          if(!/timeout|timed out|504|gateway|deadline/i.test(e.message || "")) break;
+          btn.textContent = "Still working… (" + (i + 2) + " of 3)";
+        }
+      }
       try{
         const r = await invoke(Object.assign({ action:"link", app_url:new URL("./", location.href).href }, base));
         if(!r.url) throw new Error("No link came back");
