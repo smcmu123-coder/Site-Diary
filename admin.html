@@ -403,6 +403,22 @@ details.sigs{margin-top:14px}details.sigs summary{cursor:pointer;font-weight:650
 .pvbar{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;font-size:13px;color:#4f5a53}
 .pvbar .sp{flex:1}
 [data-phold]{-webkit-user-select:none;user-select:none;touch-action:none}
+.pfilt{display:flex;align-items:center;gap:10px;font-size:13px;color:#4f5a53;white-space:nowrap}
+.pfilt select{min-width:220px}
+.pselbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #DDE2DE;border-radius:12px;padding:10px 14px;margin:6px 0 4px;box-shadow:0 6px 18px rgba(10,20,14,.08)}
+.pselbar .sp{flex:1}
+.pcell{position:relative}
+.ptick{display:none}
+body.psel .pcell{cursor:pointer}
+body.psel .ptick{display:grid;place-items:center;position:absolute;top:8px;left:8px;z-index:2;width:24px;height:24px;border-radius:50%;
+  background:rgba(255,255,255,.92);box-shadow:inset 0 0 0 2px #9AA59E;transition:transform 120ms ease-out}
+body.psel .pcell.on .ptick{background:#1E5A32;box-shadow:none}
+body.psel .pcell.on .ptick::after{content:"";width:10px;height:6px;border:2.5px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+body.psel .pcell > img, body.psel .pcell .pstage{transition:transform 140ms ease-out}
+body.psel .pcell.on > img, body.psel .pcell.on .pstage{transform:scale(.94)}
+.pcell{border:0;background:none;padding:0;font:inherit}
+[data-pselect]{white-space:nowrap}
+.title h1{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -961,29 +977,70 @@ const stampText = t => { const d = new Date(Number(t)); const two = n => String(
   return d.getDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()] + " " + d.getFullYear()
     + " at " + two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds()); };
 const photoStamp = x => `<span class="pstamp" aria-hidden="true">${x.takenAt ? `<b>${esc(stampText(x.takenAt))}</b>` : ""}<i><img src="logo.png" alt=""></i></span>`;
-async function progressView(jobId){
+async function progressView(jobId, day){
   const job = jobById(jobId);
   const all = list(jobId, "progress").filter(x => x && typeof x.src === "string")
     .sort((a, b) => (b.takenAt || b.createdAt || 0) - (a.takenAt || a.createdAt || 0));
-  const want = all.map(x => x.src).filter(s => s.indexOf("sbimg:") === 0 && !PHOTO_URLS.has(s)).map(s => s.slice(6));
+  const dayOf = x => x.date || (x.takenAt ? iso(x.takenAt) : "");
+  const every = [...new Set(all.map(dayOf))].sort().reverse();
+  if(day && !every.includes(day)) day = "";
+  const shown = day ? all.filter(x => dayOf(x) === day) : all;
+  const want = shown.map(x => x.src).filter(s => s.indexOf("sbimg:") === 0 && !PHOTO_URLS.has(s)).map(s => s.slice(6));
   if(want.length){
     const { data } = await sb.storage.from("job-photos").createSignedUrls(want, 3600);
     (data || []).forEach(r => { if(r.signedUrl) PHOTO_URLS.set("sbimg:" + r.path, r.signedUrl); });
   }
   const url = x => x.src.indexOf("sbimg:") === 0 ? (PHOTO_URLS.get(x.src) || "") : x.src;
   const days = new Map();
-  all.forEach(x => { const d = x.date || (x.takenAt ? iso(x.takenAt) : ""); if(!days.has(d)) days.set(d, []); days.get(d).push(x); });
+  shown.forEach(x => { const d = dayOf(x); if(!days.has(d)) days.set(d, []); days.get(d).push(x); });
+  const count = d => all.filter(x => dayOf(x) === d).length;
+  const dayName = d => d ? new Date(d + "T12:00").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short", year:"numeric" }) : "Undated";
   return shell("dash", `
     <div class="crumbs"><a href="#/">Dashboard</a> › <a href="#/job/${jobId}">${esc(job.name)}</a> › Progress photos</div>
-    <div class="title"><h1>Progress photos</h1><span class="sub">${plural(all.length, "photo")} taken in the app by the team on ${esc(job.name)}.</span></div>
+    <div class="title"><h1>Progress photos</h1><span class="sub">${plural(all.length, "photo")} taken in the app by the team on ${esc(job.name)}.</span><span class="sp"></span>
+      ${every.length > 1 ? `<label class="pfilt">Show photos from <select class="in" data-pday>
+        <option value="">Every date (${all.length})</option>
+        ${every.map(d => `<option value="${esc(d)}"${d === day ? " selected" : ""}>${esc(dayName(d))} (${count(d)})</option>`).join("")}</select></label>` : ""}
+      ${roleKey() === "admin" && all.length ? `<button type="button" class="btn line" data-pselect>Delete photos</button>` : ""}</div>
+    <div class="pselbar" hidden><b data-pseln>Tap the photos to delete</b><span class="sp"></span>
+      <button type="button" class="btn lnk" data-pselall>Select all shown</button>
+      <button type="button" class="btn ghost" data-pselx>Cancel</button>
+      <button type="button" class="btn danger" data-pseldel disabled>Delete</button></div>
     ${!all.length ? emptyState("No progress photos yet", "Operatives take them from the Progress photos tile in the app; managers from Project photos.")
-      : [...days].map(([d, xs]) => `<h2 class="pday">${d ? esc(nice(d)) : "Undated"}</h2>
-        <div class="pgrid">${xs.map(x => `<button type="button" class="pcell" data-popen="${esc(String(x.id))}">
+      : [...days].map(([d, xs]) => `<h2 class="pday">${esc(dayName(d))} · ${plural(xs.length, "photo")}</h2>
+        <div class="pgrid">${xs.map(x => `<button type="button" class="pcell" data-popen="${esc(String(x.id))}"><span class="ptick" aria-hidden="true"></span>
           ${x.bare ? `<span class="pstage">` : ""}<img src="${esc(url(x))}" alt="Progress photo${x.by ? " by " + esc(x.by) : ""}" loading="lazy">${x.bare ? photoStamp(x) + "</span>" : ""}
           <span class="pby">${esc(x.by || "")}</span></button>`).join("")}</div>`).join("")}`);
 }
 function bindProgress(jobId){
+  /* admin: pick several photos, then delete them in one go */
+  const sel = new Set(), bar = document.querySelector(".pselbar");
+  const paint = () => {
+    document.querySelectorAll("[data-popen]").forEach(b => b.classList.toggle("on", sel.has(b.dataset.popen)));
+    const n = sel.size, del = document.querySelector("[data-pseldel]");
+    document.querySelector("[data-pseln]").textContent = n ? plural(n, "photo") + " selected" : "Tap the photos to delete";
+    del.disabled = !n; del.textContent = n ? "Delete " + plural(n, "photo") : "Delete";
+  };
+  const selecting = on => { document.body.classList.toggle("psel", on); bar.hidden = !on; sel.clear(); if(on) paint(); };
+  const start = document.querySelector("[data-pselect]");
+  if(start){
+    start.onclick = () => selecting(true);
+    document.querySelector("[data-pselx]").onclick = () => selecting(false);
+    document.querySelector("[data-pselall]").onclick = () => { document.querySelectorAll("[data-popen]").forEach(b => sel.add(b.dataset.popen)); paint(); };
+    document.querySelector("[data-pseldel]").onclick = () => {
+      const ids = [...sel];
+      confirmBox("Delete " + plural(ids.length, "photo") + "?", "They come off the job for everyone, in the app too. This can't be undone.", "Delete " + plural(ids.length, "photo"), async () => {
+        let bad = 0;
+        for(const id of ids){ try{ await deleteItem(jobId, "progress", id); }catch(e){ bad++; } }
+        toast(bad ? plural(ids.length - bad, "photo") + " deleted · " + bad + " couldn't be — try again" : plural(ids.length, "photo") + " deleted");
+        route();
+      });
+    };
+  }
+  const pick = document.querySelector("[data-pday]");
+  if(pick) pick.onchange = () => { location.hash = "#/job/" + jobId + "/photos" + (pick.value ? "/" + pick.value : ""); };
   document.querySelectorAll("[data-popen]").forEach(b => b.onclick = () => {
+    if(document.body.classList.contains("psel")){ sel.has(b.dataset.popen) ? sel.delete(b.dataset.popen) : sel.add(b.dataset.popen); paint(); return; }
     const x = list(jobId, "progress").find(p => String(p.id) === b.dataset.popen); if(!x) return;
     const src = b.querySelector("img").src, admin = roleKey() === "admin";
     modal(`<div class="pview">
@@ -3464,6 +3521,7 @@ async function viewAdmin(){
 let routing = 0;
 let fresh = true;      /* moving page fetches the latest; redrawing after a save doesn't need to */
 async function route(){
+  document.body.classList.remove("psel");
   const my = ++routing;
   const wasFresh = fresh; fresh = false;
   const slow = setTimeout(() => { document.body.classList.add("busy"); $("#root").setAttribute("aria-busy", "true"); }, 120);
@@ -3489,7 +3547,7 @@ async function route(){
           if(sec === "calendar"){ html = labourCalendar(id); bind = () => bindCalendar(id); }
           else if(REG[sec]){ html = registerView(id, sec); bind = () => bindRegister(id, sec); }
           else if(sec === "delays"){ html = delaysView(id); }
-          else if(sec === "photos"){ html = await progressView(id); bind = () => bindProgress(id); }
+          else if(sec === "photos"){ html = await progressView(id, h[3] || ""); bind = () => bindProgress(id); }
           else if(sec === "timesheets"){ html = timesheetsView(id); bind = bindTimesheets; }
           else if(sec === "hs"){
             const sub = h[3] || "";
