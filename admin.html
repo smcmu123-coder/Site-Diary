@@ -994,7 +994,7 @@ async function progressView(jobId, day){
   const job = jobById(jobId);
   const all = list(jobId, "progress").filter(x => x && typeof x.src === "string")
     .sort((a, b) => (b.takenAt || b.createdAt || 0) - (a.takenAt || a.createdAt || 0));
-  const dayOf = x => x.date || (x.takenAt ? iso(x.takenAt) : "");
+  const dayOf = x => x.takenAt ? iso(Number(x.takenAt)) : (x.date || "");        /* the day it was taken */
   const every = [...new Set(all.map(dayOf))].sort().reverse();
   if(day && !every.includes(day)) day = "";
   const shown = day ? all.filter(x => dayOf(x) === day) : all;
