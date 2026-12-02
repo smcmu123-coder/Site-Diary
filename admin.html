@@ -2788,6 +2788,10 @@ async function viewStaff(){
       return (staffShow === "all" || (staffShow === "on" ? (js.length || SEES_ALL.includes(p.roleKey)) : staffShow === "free" ? (!js.length && !SEES_ALL.includes(p.roleKey)) : !p.user))
         && (!q || [p.name, p.trade, p.email, jobsText(p)].some(v => String(v || "").toLowerCase().includes(q))); });
   const onCount = all.filter(p => personJobs(p).length).length;
+  const known = new Set(all.map(p => p.id));
+  const leftovers = Object.keys(ALLOC.by).filter(id => !known.has(id))
+    .map(id => ({ id, on:(ALLOC.by[id] || []).filter(e => isOn(e.x, today()) || (e.x.onDate || "") > today()) }))
+    .filter(x => x.on.length);
   const row = p => {
     const status = !p.user ? `<span class="pill">No login</span>` : !p.active ? `<span class="pill red">Access off</span>` : !p.joined ? `<span class="pill amber">Invite sent</span>` : `<span class="pill ok">Active</span>`;
     const jt = jobsText(p);
@@ -2807,6 +2811,10 @@ async function viewStaff(){
       `<button class="${staffShow === k ? "on" : ""}" data-staffshow="${k}">${l}</button>`).join("")}</div><span class="sp"></span>
       <input class="in" style="max-width:260px" type="search" placeholder="Search name, role or job" data-stafffind value="${esc(staffFind)}"></div>
     ${WORKERS && WORKERS.error ? `<p class="fn" style="margin:0 0 12px">${esc(WORKERS.error)}</p>` : ""}
+    ${leftovers.length && alloc ? `<div class="attn panel" style="margin-top:0"><h2>Removed but still on a labour register</h2>
+      <div class="clear" style="justify-content:space-between;color:var(--ink);font-weight:400;flex-wrap:wrap;gap:10px">
+        <span>${leftovers.map(x => `<b>${esc(x.on[0].x.name || "Someone")}</b> on ${esc([...new Set(x.on.map(e => (jobById(e.jobId) || {}).name || "a job"))].join(", "))}`).join(" · ")}</span>
+        <button class="btn sm" data-leftoversoff>Take ${leftovers.length === 1 ? "them" : "them all"} off from today</button></div></div>` : ""}
     <p class="muted" style="margin:0 0 12px">Put someone on as many jobs as they need. In the app they swap between them from the job name at the top of the Project page.</p>
     <div class="panel">${rows.length ? `<table class="t"><tr><th>Name</th><th>Role</th><th>Jobs</th><th>Status</th><th></th></tr>
       ${rows.map(row).join("")}</table>` : emptyState(all.length ? "Nobody matches" : "Nobody yet", all.length ? "Try a different search or filter." : "")}</div>`);
@@ -2857,6 +2865,15 @@ function bindStaff(){
   const i = $("[data-invite]"); if(i) i.onclick = inviteForm;
   document.querySelectorAll("[data-manage]").forEach(b => b.onclick = () => manageForm(b.dataset.manage));
   document.querySelectorAll("[data-wjobs]").forEach(b => b.onclick = () => workerJobsForm(b.dataset.wjobs));
+  const lo = $("[data-leftoversoff]");
+  if(lo) lo.onclick = async () => {
+    lo.disabled = true; lo.textContent = "Taking them off…";
+    try{
+      const known = new Set(staffPeople().map(p => p.id));
+      for(const id of Object.keys(ALLOC.by)) if(!known.has(id)) await syncLabourJobs({ id, name:"" }, []);
+      toast("Taken off the labour registers"); route();
+    }catch(e){ lo.disabled = false; lo.textContent = "Try again"; toast(words(e)); }
+  };
   document.querySelectorAll("[data-staffshow]").forEach(b => b.onclick = () => { staffShow = b.dataset.staffshow; route(); });
   const wa = $("[data-wadd]"); if(wa) wa.onclick = () => workerForm(null);
   document.querySelectorAll("[data-wedit]").forEach(b => b.onclick = () => workerForm(WORKERS.items.find(w => w.id === b.dataset.wedit)));
@@ -2958,11 +2975,20 @@ function manageForm(uid){
     const rem = d.querySelector("[data-remove]");
     if(rem) rem.onclick = () => { close(); confirmBox("Remove " + (p.full_name || p.email) + " from SiteHUB?",
       "Their login is deleted and they come off every job and the staff list. Everything they've recorded stays on the jobs. To bring them back, invite them again as new.",
-      "Remove", async () => { try{ const r = await invoke({ action:"remove", user_id:uid }); toast(r.message || "Removed"); route(); }catch(e){ toast(e.message); } }); };
+      "Remove", async () => { try{
+        const person = staffPeople().find(x => x.id === uid);
+        const r = await invoke({ action:"remove", user_id:uid });
+        try{ if(!ALLOC) await loadAllocations(); if(person) await syncLabourJobs(person, []); }catch(e){}
+        toast(r.message || "Removed"); route(); }catch(e){ toast(e.message); } }); };
     const rs = d.querySelector("[data-resend]");
     if(rs) rs.onclick = () => busy(async () => (await invoke({ action:"resend", email:p.email, redirect_to:location.origin + location.pathname.replace(/admin\.html$/, "") })).message, "Invite sent again");
     const ci = d.querySelector("[data-cancelinv]");
-    if(ci) ci.onclick = () => busy(async () => (await invoke({ action:"cancel", email:p.email })).message, "Invite cancelled");
+    if(ci) ci.onclick = () => busy(async () => {
+      const person = staffPeople().find(x => x.id === uid);
+      const m = (await invoke({ action:"cancel", email:p.email })).message;
+      try{ if(!ALLOC) await loadAllocations(); if(person) await syncLabourJobs(person, []); }catch(e){}
+      return m;
+    }, "Invite cancelled");
     /* for when the email isn't getting through: a link to send by WhatsApp or text */
     const il = d.querySelector("[data-invlink]");
     if(il) il.onclick = async () => {
