@@ -200,6 +200,7 @@ textarea.in{min-height:80px;resize:vertical}
 /* ---------- modal, toast ---------- */
 .scrim{position:fixed;inset:0;background:rgba(26,26,26,.42);display:flex;align-items:flex-start;justify-content:center;
   padding:6vh 16px;z-index:50;overflow-y:auto}
+.dlg.wide{max-width:980px}
 .dlg{background:#fff;border-radius:14px;width:100%;max-width:620px;padding:0 24px 20px;box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden}
 .dlg h3{margin:0 -24px 16px;padding:14px 24px;background:var(--green);color:#fff;font-size:15px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
 .dlg p.lead{margin:0 0 16px;color:var(--ink-2);font-size:14px;line-height:1.5}
@@ -2088,7 +2089,7 @@ async function viewFleet(){
   const canEdit = manage(fleetKind) && !FLEET.error;
   return shell("fleet", `
     <div class="title"><h1>Plant</h1><span class="sub">Company-owned kit, kept once here. Project managers bring it on and off their jobs from the app.</span><span class="sp"></span>
-      ${canEdit ? `<button class="btn" data-fleetadd>+ Add ${esc(noun)}</button>` : ""}</div>
+      ${canEdit ? `<button class="btn line" data-fleetbulk>Upload certificates</button> <button class="btn" data-fleetadd>+ Add ${esc(noun)}</button>` : ""}</div>
     <div class="bar"><div class="seg">${FLEET_KINDS.map(([k, l]) => `<button class="${fleetKind === k ? "on" : ""}" data-fleetkind="${k}">${l} ${FLEET.items.filter(f => f.kind === k).length}</button>`).join("")}</div>
       <span class="sp"></span><div class="seg">${[["all","All"],["jobs","On a job"],["yard","In the yard"]].map(([k, l]) => `<button class="${fleetWhere === k ? "on" : ""}" data-fleetwhere="${k}">${l}</button>`).join("")}</div>
       <input class="in" style="max-width:240px" type="search" placeholder="Search item, fleet no or job" data-fleetfind value="${esc(fleetFind)}"></div>
@@ -2148,6 +2149,125 @@ function fleetForm(f){
     };
   });
 }
+/* ------------------------------------------------ bulk certificate upload --
+   Drop in a pile of certificate PDFs named "<plant number> <what it is>", e.g.
+   "CGC012 8t Excavator.pdf" or "CGC012 - 8t Excavator.pdf". Each one becomes a
+   company plant item with its certificate attached. If the number is already in
+   the list, the certificate is added to that item instead. Checked before
+   anything is saved. */
+function fleetParseName(fileName){
+  const base = fileName.replace(/\.[a-z0-9]+$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
+  const m = base.match(/^([A-Za-z]{0,6}[- ]?\d[\w\/.]*)\s*[-–—:,]*\s*(.*)$/);
+  if(m && m[2]) return { fleet_no:m[1].replace(/\s+/g, ""), item:m[2].trim() };
+  if(m) return { fleet_no:m[1].replace(/\s+/g, ""), item:"" };
+  return { fleet_no:"", item:base };
+}
+function fleetGuessType(kind, item){
+  const t = String(item || "").toLowerCase(), types = FLEET_TYPES[kind] || ["Other"];
+  const hit = types.find(x => x !== "Other" && t.includes(x.toLowerCase()));
+  if(hit) return hit;
+  const words = kind === "plant" ? [[/digger|excavat|\bmini\b|\d+\s*t(onne)?\b.*(ex|dig)/, "Excavator"], [/dumper|swivel|tipper/, "Dumper"],
+    [/roller|bomag|compactor/, "Roller"], [/telehandler|telescopic|loadall|manitou/, "Telehandler"]] : [];
+  const w = words.find(([re]) => re.test(t));
+  return w && types.includes(w[1]) ? w[1] : (types.includes("Other") ? "Other" : types[0]);
+}
+function fleetBulkForm(){
+  const kind = fleetKind, noun = FLEET_KINDS.find(k => k[0] === kind)[1].toLowerCase();
+  const certType = kind === "lifting" ? "LOLER certificate" : kind === "tools" ? "Test certificate" : "Thorough examination certificate";
+  let rows = [], busy = false, log = "";
+  const existing = no => no && FLEET.items.find(i => i.kind === kind && String(i.fleet_no || "").toLowerCase() === no.toLowerCase());
+  const draw = () => `<h3>Upload ${esc(noun)} certificates</h3>
+    <p class="lead">Drop in all the certificates at once. Name each file with the number then what it is, e.g. <b>CGC012 8t Excavator.pdf</b>.
+      Each one becomes a ${esc(noun === "plant" ? "machine" : "item")} in the company list with its certificate attached. If the number's already in the list, the certificate goes onto that one.</p>
+    <label class="drop" data-bdrop><input type="file" accept="application/pdf,image/*" multiple data-bfiles hidden>
+      <span style="font-size:22px">&#128196;</span><span><b>Choose files</b> or drag them here<br><span class="muted">PDFs or photos — as many as you like</span></span></label>
+    ${rows.length ? `<div style="max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;margin:0 0 12px">
+      <table class="t" style="margin:0;width:100%"><tr><th></th><th>Number</th><th>What it is</th><th>Type</th>${kind !== "tools" ? "<th>Exam due</th>" : ""}<th></th></tr>
+      ${rows.map((r, i) => { const ex = existing(r.fleet_no);
+        return `<tr style="${r.skip ? "opacity:.45" : ""}">
+        <td><input type="checkbox" data-bskip="${i}" ${r.skip ? "" : "checked"} ${busy ? "disabled" : ""}></td>
+        <td><input class="in" style="width:92px" data-bf="fleet_no" data-i="${i}" value="${esc(r.fleet_no)}" ${busy ? "disabled" : ""}></td>
+        <td><input class="in" style="width:100%;min-width:160px" data-bf="item" data-i="${i}" value="${esc(r.item)}" ${busy ? "disabled" : ""}>
+          <div class="muted" style="font-size:11.5px;margin-top:3px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.file.name)}">${esc(r.file.name)}</div></td>
+        <td><select class="in" style="min-width:128px" data-bf="type" data-i="${i}" ${busy ? "disabled" : ""}>${FLEET_TYPES[kind].map(t => `<option ${t === r.type ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></td>
+        ${kind !== "tools" ? `<td><input class="in" style="width:150px" type="date" data-bf="exam_date" data-i="${i}" value="${esc(r.exam_date || "")}" ${busy ? "disabled" : ""}></td>` : ""}
+        <td style="white-space:nowrap">${r.done ? `<span class="pill ok">${esc(r.done)}</span>` : r.err ? `<span class="pill red" title="${esc(r.err)}">Failed</span>`
+          : ex ? `<span class="pill amber" title="Already in the list as ${esc(ex.item)}">Adds to ${esc(ex.fleet_no)}</span>` : `<span class="pill">New</span>`}</td></tr>`; }).join("")}
+      </table></div>` : ""}
+    ${log ? `<p class="muted" style="margin:0 0 10px">${esc(log)}</p>` : ""}
+    <p class="err" hidden></p>
+    <div class="acts"><button class="btn ghost" data-no>${rows.some(r => r.done) && !busy ? "Close" : "Cancel"}</button>
+      ${rows.length ? `<button class="btn" data-bgo ${busy || !rows.some(r => !r.skip && !r.done) ? "disabled" : ""}>${busy ? "Uploading…" : "Upload " + plural(rows.filter(r => !r.skip && !r.done).length, "certificate")}</button>` : ""}</div>`;
+  modal("", (d, close) => {
+    d.classList.add("wide");
+    const err = t => { const e = d.querySelector(".err"); if(e){ e.textContent = t; e.hidden = !t; } };
+    const add = files => {
+      [...(files || [])].forEach(f => {
+        if(!/pdf|image/.test(f.type) && !/\.(pdf|jpe?g|png|heic)$/i.test(f.name)) return;
+        if(rows.some(r => r.file.name === f.name && r.file.size === f.size)) return;
+        const p = fleetParseName(f.name);
+        rows.push({ file:f, fleet_no:p.fleet_no, item:p.item, type:fleetGuessType(kind, p.item), exam_date:"", skip:false });
+      });
+      paint();
+    };
+    const paint = () => { d.innerHTML = draw(); bind(); };
+    const bind = () => {
+      d.querySelector("[data-no]").onclick = () => { if(busy) return; close(); if(rows.some(r => r.done)) route(); };
+      const inp = d.querySelector("[data-bfiles]"), drop = d.querySelector("[data-bdrop]");
+      inp.onchange = () => add(inp.files);
+      ["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+      ["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+      drop.addEventListener("drop", e => add(e.dataTransfer.files));
+      d.querySelectorAll("[data-bskip]").forEach(c => c.onchange = () => { rows[+c.dataset.bskip].skip = !c.checked; paint(); });
+      d.querySelectorAll("[data-bf]").forEach(el => el.oninput = el.onchange = () => {
+        const r = rows[+el.dataset.i]; r[el.dataset.bf] = el.value;
+        if(el.dataset.bf === "item" && !r.typeTouched) { r.type = fleetGuessType(kind, el.value); const s2 = d.querySelector(`[data-bf="type"][data-i="${el.dataset.i}"]`); if(s2) s2.value = r.type; }
+        if(el.dataset.bf === "type") r.typeTouched = true;
+      });
+      d.querySelectorAll('[data-bf="fleet_no"]').forEach(el => el.onblur = paint);
+      const go = d.querySelector("[data-bgo]");
+      if(go) go.onclick = async () => {
+        const todo = rows.filter(r => !r.skip && !r.done);
+        const bad = todo.find(r => !String(r.item || "").trim());
+        if(bad) return err("Say what " + (bad.fleet_no || bad.file.name) + " is before uploading.");
+        busy = true; err(""); paint();
+        let n = 0, ok = 0;
+        for(const r of todo){
+          n++; log = "Uploading " + n + " of " + todo.length + " — " + r.file.name; paint();
+          try{
+            let f = existing(r.fleet_no);
+            if(!f){
+              const row = { kind, item:r.item.trim(), fleet_no:r.fleet_no.trim() || null, type:r.type || null, exam_date:r.exam_date || null };
+              const { data, error } = await sb.from("fleet_items").insert(row).select().single();
+              if(error || !data) throw error || new Error("It wasn't saved — try again");
+              f = data; FLEET.items.push(f);
+            }
+            const pages = await fileToPages(r.file);
+            if(!pages.length) throw new Error("No pages in that file");
+            const now = Date.now(), group = "grp_" + now, fresh = [];
+            for(let i = 0; i < pages.length; i++){
+              fresh.push(Object.assign({ id:"doc_" + (now + i), group, type:certType,
+                title:(r.file.name.replace(/\.[a-z0-9]+$/i, "")) + (pages.length > 1 ? " — page " + (i + 1) + " of " + pages.length : ""),
+                expires:r.exam_date || "", scannedAt:now + (pages.length - i) }, await uploadPlantPage(f, pages[i])));
+            }
+            const upd = { docs:fresh.concat(f.docs || []) };
+            if(r.exam_date && (!f.exam_date || r.exam_date > f.exam_date)) upd.exam_date = r.exam_date;
+            const { error } = await sb.from("fleet_items").update(upd).eq("id", f.id);
+            if(error) throw new Error(/docs/i.test(error.message || "") ? "Run 14_fleet_certs.sql in Supabase to switch certificates on." : words(error));
+            Object.assign(f, upd);
+            try{ await fleetPushToJob(f); }catch(e){}
+            r.done = pages.length > 1 ? plural(pages.length, "page") : "Done"; r.err = ""; ok++;
+          }catch(e){ r.err = e.message || words(e); }
+        }
+        busy = false;
+        const failed = todo.filter(r => r.err);
+        log = plural(ok, "certificate") + " uploaded" + (failed.length ? " · " + failed.length + " failed — hover the red tag to see why, fix and try again" : "");
+        paint();
+      };
+    };
+    paint();
+  });
+}
 function fleetMoveForm(f, presetJob){
   const cur = FLOC.at[f.id], jobs = S.jobs.filter(j => j.status !== "archived" && (!cur || j.id !== cur.jobId));
   if(!jobs.length) return toast("There's no other live job to send it to.");
@@ -2200,6 +2320,7 @@ function bindFleet(){
   document.querySelectorAll("[data-fleetwhere]").forEach(b => b.onclick = () => { fleetWhere = b.dataset.fleetwhere; route(); });
   const find = id => FLEET.items.find(f => f.id === id);
   document.querySelectorAll("[data-fleetadd]").forEach(b => b.onclick = () => fleetForm(null));
+  document.querySelectorAll("[data-fleetbulk]").forEach(b => b.onclick = () => fleetBulkForm());
   document.querySelectorAll("[data-fleetedit]").forEach(b => b.onclick = () => fleetForm(find(b.dataset.fleetedit)));
   document.querySelectorAll("[data-fleetmove]").forEach(b => b.onclick = () => fleetMoveForm(find(b.dataset.fleetmove)));
   document.querySelectorAll("[data-fleethist]").forEach(b => b.onclick = () => fleetHistory(find(b.dataset.fleethist)));
