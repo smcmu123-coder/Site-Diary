@@ -1,0 +1,8 @@
+-- 33_operatives_edit_havs.sql  (already applied to SiteHUB by Claude on 2 Dec 2026 — kept here as a record)
+-- * edit_my_havs(p_job, p_log, p_tool, p_magnitude, p_minutes, p_delete): an operative changes or deletes
+--   their own HAVs entry from the last week; the change follows it into the site's HAVs record.
+-- * The delete guards (private.job_items_guard_delete, private.job_items_stamp) let a server function that
+--   has already checked its own rules mark items deleted, via the transaction-local setting
+--   sitehub.rpc_delete = 'on'. delete_havs_record, dismiss_havs_logs and edit_my_havs set it.
+--   Before this, a manager deleting a HAVs record or an operative's entry was refused by the guard.
+-- See migrations operatives_edit_own_havs, havs_rpc_deletes_pass_guard, havs_rpc_deletes_pass_stamp_guard.
