@@ -1712,6 +1712,10 @@ html{ overscroll-behavior-y:none }
   .app.vin{ animation:vin 160ms ease-out both }
 }
 @keyframes vin{ from{ opacity:.4 } to{ opacity:1 } }   /* opacity only: a transform here would shift fixed bars inside the screen */
+
+/* small-looking controls still get a full-size target (44px+) without changing how they look */
+.top .chip,.jobtag,#authUser button,#authUser a{position:relative}
+.top .chip::after,.jobtag::after,#authUser button::after,#authUser a::after{content:"";position:absolute;inset:-6px -4px}
 </style>
 </head>
 <body>
