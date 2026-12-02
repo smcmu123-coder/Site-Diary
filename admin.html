@@ -770,8 +770,9 @@ async function viewArchived(){
 function jobForm(job, meta){
   const info = (meta && meta.info) || {};
   const v = job ? { name:job.name, code:job.code, pc:job.principal_contractor || info.pc || "", address:job.address || info.address || "",
-    theirRef:info.theirRef || "", start:job.start_date || (meta && meta.start) || "", end:job.end_date || "", status:job.status || "live" }
-    : { name:"", code:"", pc:"", address:"", theirRef:"", start:today(), end:"", status:"live" };
+    theirRef:info.theirRef || "", start:job.start_date || (meta && meta.start) || "", end:job.end_date || "", status:job.status || "live",
+    chase:(meta && meta.start) || job.start_date || "" }
+    : { name:"", code:"", pc:"", address:"", theirRef:"", start:today(), end:"", status:"live", chase:today() };
   const fd = job ? formDays(job.id) : Object.assign({}, HS_WEEKLY_DAY);
   modal(`<h3>${job ? "Edit job" : "Create new job"}</h3>
     <p class="lead">${job ? "Changes show in the app the next time it syncs." : "It appears in the app for everyone who can see this job."}</p>
@@ -789,6 +790,8 @@ function jobForm(job, meta){
       <div class="f"><label>Status</label><select class="in" data-k="status">${["tender","live","complete","archived"].map(s =>
         `<option ${s === v.status ? "selected" : ""} value="${s}">${s[0].toUpperCase() + s.slice(1)}</option>`).join("")}</select></div>
     </div>
+    <div class="f"><label>Chase records from</label><input class="in" type="date" data-k="chase" value="${esc(v.chase)}" style="max-width:220px">
+      <div class="hint">The app chases diaries and H&amp;S forms from this date. Anything before it is left alone — move it forward to clear old gaps.</div></div>
     <div class="fdset"><h4>Weekly forms — the day each is due on site</h4>
       <div class="g4">${FORM_DAYS.map(([k, l]) => `<div class="f"><label>${esc(l)}</label><select class="in" data-fd="${k}">${DAY_NAMES.map((n, i) =>
         `<option value="${i}" ${i === fd[k] ? "selected" : ""}>${n}</option>`).join("")}</select></div>`).join("")}</div>
@@ -821,7 +824,7 @@ function jobForm(job, meta){
         await loadItems(id, true);
         const m = Object.assign({}, S.items[id].meta || {});
         m.info = Object.assign({}, m.info || {}, { pc:val("pc"), address:val("address"), ref:code, theirRef:val("theirRef") });
-        if(val("start")) m.start = val("start");
+        if(val("chase") || val("start")) m.start = val("chase") || val("start");
         await saveMeta(id, m);
         /* the weekly form days — saved for a new job, and whenever they're changed */
         const days = {}; FORM_DAYS.forEach(([k]) => days[k] = Number(d.querySelector(`[data-fd="${k}"]`).value));
@@ -2926,7 +2929,7 @@ async function viewStaff(){
       <td>${esc(p.user ? (p.roleName || "") : (p.trade || "Labour"))}</td>
       <td>${jt ? esc(jt) : `<span class="muted">No job</span>`}</td>
       <td>${status}</td>
-      <td class="acts">${canEdit ? (p.user ? `<button class="lnk" data-manage="${p.id}">Manage</button>` : `<button class="lnk" data-wjobs="${p.id}">Jobs</button> <button class="lnk" data-wedit="${p.id}">Edit</button>`) : ""}</td></tr>`;
+      <td class="acts">${canEdit ? (p.user ? `<button class="lnk" data-manage="${p.id}">Manage</button>` : `${invite ? `<button class="lnk" data-winvite="${p.id}">Invite</button> ` : ""}<button class="lnk" data-wjobs="${p.id}">Jobs</button> <button class="lnk" data-wedit="${p.id}">Edit</button>`) : ""}</td></tr>`;
   };
   return shell("staff", `
     <div class="title"><h1>People</h1><span class="sub">${plural(all.length, "person")} · ${onCount} on a job</span><span class="sp"></span>
@@ -2972,6 +2975,30 @@ async function syncLabourJobs(person, jobIds){
       phone:person.phone || "", email:person.email || "", onDate:t, offDate:"", staffId:person.id });
   }
 }
+/* Someone added without a login has now been invited: point their labour
+   register entries (and so every diary, timesheet and signature) at their new
+   login, then take the no-login copy off the list so they don't show twice. */
+async function linkWorker(workerId, email){
+  try{
+    await loadTeam();
+    const em = String(email || "").toLowerCase();
+    const user = (S.team || []).find(p => String(p.email || "").toLowerCase() === em);
+    if(!user) return;
+    if(!ALLOC) await loadAllocations();
+    for(const e of (ALLOC.by[workerId] || [])){
+      await loadItems(e.jobId);
+      await saveItem(e.jobId, "labour", Object.assign({}, e.x, { staffId:user.id, email:e.x.email || email }));
+    }
+    await sb.from("workers").update({ archived:true }).eq("id", workerId);
+    await loadAllocations();
+  }catch(e){ toast("Invited — but couldn't link their old entries: " + words(e)); }
+}
+function workerInvite(w){
+  const person = staffPeople().find(p => p.id === w.id) || {};
+  const parts = String(w.name || "").trim().split(/\s+/);
+  inviteForm({ workerId:w.id, first:parts[0] || "", last:parts.slice(1).join(" "), email:w.email || "",
+    role:"operative", jobs:personJobs(person.id ? person : { id:w.id }) });
+}
 function workerJobsForm(w){
   const person = staffPeople().find(p => p.id === w);
   if(!person) return;
@@ -2993,6 +3020,7 @@ function bindStaff(){
   const i = $("[data-invite]"); if(i) i.onclick = inviteForm;
   document.querySelectorAll("[data-manage]").forEach(b => b.onclick = () => manageForm(b.dataset.manage));
   document.querySelectorAll("[data-wjobs]").forEach(b => b.onclick = () => workerJobsForm(b.dataset.wjobs));
+  document.querySelectorAll("[data-winvite]").forEach(b => b.onclick = () => { const w = (WORKERS.items || []).find(x => x.id === b.dataset.winvite); if(w) workerInvite(w); });
   const lo = $("[data-leftoversoff]");
   if(lo) lo.onclick = async () => {
     lo.disabled = true; lo.textContent = "Taking them off…";
@@ -3025,13 +3053,15 @@ function bindChips(d, arr){
     b.classList.toggle("on", i < 0);
   });
 }
-function inviteForm(){
-  const chosen = [];
+function inviteForm(pre){
+  pre = pre || {};
+  const chosen = (pre.jobs || []).slice();
   modal(`<h3>Invite someone</h3><p class="lead">Fill in their details, then either make a link to send them by WhatsApp or text, or send them an invite email.</p>
-    <div class="g2"><div class="f"><label>First name *</label><input class="in" data-k="first"></div>
-      <div class="f"><label>Last name *</label><input class="in" data-k="last"></div></div>
-    <div class="f"><label>Email *</label><input class="in" type="email" data-k="email"></div>
-    <div class="f"><label>Role</label><select class="in" data-k="role">${rolesICanGive().map(r => `<option value="${r.key}" ${r.key === "site_manager" ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></div>
+    ${pre.workerId ? `<p class="hint" style="margin:-4px 0 12px">They keep everything already recorded against them — they just get a login.</p>` : ""}
+    <div class="g2"><div class="f"><label>First name *</label><input class="in" data-k="first" value="${esc(pre.first || "")}"></div>
+      <div class="f"><label>Last name *</label><input class="in" data-k="last" value="${esc(pre.last || "")}"></div></div>
+    <div class="f"><label>Email *</label><input class="in" type="email" data-k="email" value="${esc(pre.email || "")}"></div>
+    <div class="f"><label>Role</label><select class="in" data-k="role">${rolesICanGive().map(r => `<option value="${r.key}" ${r.key === (pre.role || "site_manager") ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></div>
     <div class="f"><label>Jobs</label><div class="hint">Admin, Director / QS, Contracts Manager and Hire Controller see every job anyway.</div>${jobChips(chosen)}</div>
     <p class="err" hidden></p>
     <div class="acts"><button class="btn ghost" data-no>Cancel</button><button class="btn line" data-yes>Send invite email</button><button class="btn" data-mklink>Create invite link</button></div>`, (d, close) => {
@@ -3045,6 +3075,7 @@ function inviteForm(){
       return true;
     };
     const onRegister = async () => {
+      if(pre.workerId) await linkWorker(pre.workerId, v("email"));
       if(!chosen.length || !ON_REGISTER(v("role"))) return;
       try{
         await Promise.all([loadTeam(), loadAllocations()]);
@@ -3090,14 +3121,7 @@ function inviteForm(){
         const r = await invoke({ action:"invite", email:v("email"), full_name:v("first") + " " + v("last"), role_key:v("role"),
           job_ids:chosen, redirect_to:location.origin + location.pathname.replace(/admin\.html$/, "") });
         close(); toast(r.message || "Invite sent");
-        if(chosen.length && ON_REGISTER(v("role"))){
-          try{
-            await Promise.all([loadTeam(), loadAllocations()]);
-            const em = v("email").toLowerCase();
-            const person = staffPeople().find(x => x.user && String(x.email || "").toLowerCase() === em);
-            if(person) await syncLabourJobs(person, chosen);
-          }catch(e){ toast("Invite sent — add them to the labour register from the job if they don't show in the diary"); }
-        }
+        await onRegister();
         route();
       }catch(e){ btn.disabled = false; btn.textContent = "Send invite email"; err(e.message); }
     };
