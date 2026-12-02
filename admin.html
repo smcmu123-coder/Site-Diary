@@ -2892,7 +2892,11 @@ async function loadTeam(){
   [p, r, j, m].forEach(x => { if(x.error) throw x.error; });
   S.team = p.data || []; S.roles = r.data || []; S.teamJobs = (j.data || []).filter(x => x.status !== "archived" && x.status !== "deleted"); S.members = m.data || [];
 }
-const jobsOf = uid => S.members.filter(m => m.user_id === uid).map(m => m.job_id);
+/* jobs someone is on — only live ones: a deleted job stays behind as a marker
+   for phones, and writing to it is refused ("job has been deleted") */
+const liveJobIds = () => new Set((S.teamJobs && S.teamJobs.length ? S.teamJobs : (S.jobs || []))
+  .filter(j => j.status !== "archived" && j.status !== "deleted").map(j => j.id));
+const jobsOf = uid => { const live = liveJobIds(); return S.members.filter(m => m.user_id === uid && live.has(m.job_id)).map(m => m.job_id); };
 const SEES_ALL = ["admin", "director_qs", "contracts_manager", "hire_controller"];
 async function viewStaff(){
   await Promise.all([loadTeam(), loadWorkers()]);
@@ -2951,9 +2955,12 @@ const ON_REGISTER = key => !SEES_ALL.includes(key);
    diary, the timesheet and briefing sign-off all know they're there */
 async function syncLabourJobs(person, jobIds){
   const t = today();
+  if(!S.jobs || !S.jobs.length) await loadJobs();
+  const live = new Set((S.jobs || []).filter(j => j.status !== "archived" && j.status !== "deleted").map(j => j.id));
+  jobIds = jobIds.filter(id => live.has(id));
   const cur = (ALLOC.by[person.id] || []).filter(e => isOn(e.x, t) || (e.x.onDate || "") > t);
   for(const e of cur){
-    if(jobIds.includes(e.jobId)) continue;
+    if(jobIds.includes(e.jobId) || !live.has(e.jobId)) continue;
     await loadItems(e.jobId);
     if((e.x.onDate || "") > t) await deleteItem(e.jobId, "labour", e.x.id);
     else await saveItem(e.jobId, "labour", Object.assign({}, e.x, { offDate:t }));
@@ -3008,7 +3015,7 @@ async function invoke(body){
   return data || {};
 }
 function jobChips(chosen){
-  const jobs = (S.teamJobs && S.teamJobs.length ? S.teamJobs : S.jobs).filter(j => j.status !== "archived");
+  const jobs = (S.teamJobs && S.teamJobs.length ? S.teamJobs : S.jobs).filter(j => j.status !== "archived" && j.status !== "deleted");
   return `<div class="chips">${jobs.map(j => `<button type="button" class="${chosen.includes(j.id) ? "on" : ""}" data-chip="${j.id}">${esc(j.name)}</button>`).join("") || "No jobs yet."}</div>`;
 }
 function bindChips(d, arr){
