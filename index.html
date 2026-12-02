@@ -2097,6 +2097,26 @@ html{ overscroll-behavior-y:none }
 </script>
 
 <script>
+/* ------------------------------------------------------------ features --
+   Switched off for the first site release, so the team learns the health and
+   safety side before anything else. Nothing is deleted: set one back to true
+   and that part of the app returns with whatever was already recorded in it. */
+const FEATURES = {
+  calendar:   false,   /* Calendar tab: appointments and the planner */
+  deliveries: false,   /* Deliveries and running totals */
+  delays:     false,   /* Delays summary (still recorded in the diary) */
+  leave:      false,   /* Time off */
+  dayworks:   false,   /* Dayworks sheets (still recorded in the diary) */
+  rams:       false    /* RAMS upload and sign-off */
+};
+const FEATURE_VIEWS = {
+  plan:"calendar",
+  deliveries:"deliveries", delivery:"deliveries", deltotals:"deliveries",
+  delays:"delays", leave:"leave", vos:"dayworks", vo:"dayworks", rams:"rams"
+};
+function featureOn(k){ return FEATURES[k] !== false; }
+function viewAllowed(name){ return !FEATURE_VIEWS[name] || featureOn(FEATURE_VIEWS[name]); }
+
 /* ==========================================================================
    SITE DIARY — Cheltenham Green Civils
    Single file. No internet needed once loaded. Data is stored on the device.
@@ -6065,7 +6085,7 @@ const HIRE_REGISTERS = [
 function planItems(date){
   const out = [];
 
-  deliveriesOn(date).forEach(d=>{
+  (featureOn("deliveries") ? deliveriesOn(date) : []).forEach(d=>{
     const got = receivedTotal(d);
     const loads = loadsOrdered(d);
     /* a delivery with a time sits among the appointments in time order; one
@@ -6083,7 +6103,7 @@ function planItems(date){
       ref:{ type:"delivery", id:d.id } });
   });
 
-  (DB.events||[]).filter(e=>e.job===DB.job && e.date===date).forEach(e=>{
+  (featureOn("calendar") ? (DB.events||[]) : []).filter(e=>e.job===DB.job && e.date===date).forEach(e=>{
     out.push({ kind:"appointment", time:e.time||"", sort:0,
       text:e.title, sub:[e.kind && e.kind!=="Appointment" && e.kind!=="Reminder"
         ? e.kind : "", e.notes||""]
@@ -6091,7 +6111,7 @@ function planItems(date){
       go:{ name:"plan", date }, ref:{ type:"event", id:e.id } });
   });
 
-  jobLeave().filter(l=>l.from<=date && l.to>=date).forEach(l=>{
+  (featureOn("leave") ? jobLeave() : []).filter(l=>l.from<=date && l.to>=date).forEach(l=>{
     const who = ((DB.labour||[]).find(x=>x.id===l.personId)||{}).name || "Someone";
     out.push({ kind: l.type==="HOL" ? "holiday" : "absence", time:"", sort:2,
       text: who + " — " + LEAVE_LABEL[l.type] || who,
@@ -6229,6 +6249,7 @@ function deliveryTimeLine(d){
 /* Everything below belongs to a job. Older entries were saved without one, so
    they are matched through the person or machine they belong to. */
 function jobLeave(){
+  if(!featureOn("leave")) return [];       /* Time off is switched off for now */
   return (DB.leave||[]).filter(l=>{
     if(l.job) return l.job === DB.job;
     const p = (DB.labour||[]).find(x=>x.id===l.personId);
@@ -6590,14 +6611,17 @@ const SECTION = {
   settings:"profile", team:"profile"
 };
 
-const NAV_ORDER = ["home","plan","project","profile"];
+const NAV_ORDER = ["home","plan","project","profile"].filter(k => k!=="plan" || featureOn("calendar"));
 const NAV_LABEL = { home:"Today", plan:"Calendar", project:"Project", profile:"Profile" };
 
 /* Built once and left alone, so the indicator can slide rather than jump. */
 function initNav(){
   const bar = document.getElementById("navpill");
+  bar.style.gridTemplateColumns = "repeat(" + NAV_ORDER.length + ",1fr)";
+  document.getElementById("navslide").style.width = "calc((100% - 14px) / " + NAV_ORDER.length + ")";
   bar.querySelectorAll("button").forEach(b=>{
     const k = b.dataset.nav;
+    if(!NAV_ORDER.includes(k)){ b.remove(); return; }
     b.innerHTML = (k==="project" ? `<i class="navdot" id="navdot"></i>` : "")
       + ICONS[k==="home"?"home":k==="plan"?"calendar":k==="project"?"crane":"person"]
       + `<span>${NAV_LABEL[k]}</span>`;
@@ -8171,6 +8195,7 @@ const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c =>
 function render(){
   const app = document.getElementById("app");
   opGuard();
+  if(!viewAllowed(view.name)) view = { name:"home", date:todayISO() };
   if(isOperativeMode() && view.name==="home") app.innerHTML = opHomeView();
   else if(isOperativeMode() && view.name==="rams") app.innerHTML = opRamsView();
   else if(view.name==="home") app.innerHTML = homeView();
@@ -11441,7 +11466,7 @@ function projectView(){
       ${tile("lifting", TILE_ICONS.lifting, "Lifting gear",
         liftAl.length ? liftAl.length+" LOLER due" : currentLifting().length+" on site",
         liftLevel, liftAl.length || "")}
-      ${(function(){
+      ${!featureOn("deliveries") ? "" : (function(){
         const tot = deliveryTotals();
         const got = tot.reduce((n,x)=>n+x.received,0);
         const want = tot.reduce((n,x)=>n+x.ordered,0);
@@ -11450,12 +11475,12 @@ function projectView(){
             + " · " + (Math.round(got*10)/10) + " of " + (Math.round(want*10)/10) + " in"
             : "Nothing booked in yet", "", "");
       })()}
-      ${(function(){
+      ${!featureOn("delays") ? "" : (function(){
         const mins = allDelays().filter(x=>x.counted).reduce((n,x)=>n+x.mins,0);
         return tile("delays", TILE_ICONS.delay, "Delays",
           mins ? hm(mins) + " lost on site" : "Nothing recorded", mins ? "amber" : "", "");
       })()}
-      ${(function(){
+      ${!featureOn("deliveries") ? "" : (function(){
         const dueT = deliveriesDueToday().length;
         const late = deliveries().filter(d=>d.dueDate && d.dueDate < todayISO()
           && deliveryState(d).key !== "complete").length;
@@ -11468,13 +11493,13 @@ function projectView(){
         currentTools().length+" on site", "", "")}
       ${tile("labour", TILE_ICONS.labour, "Labour",
         currentLabour().length+" on the register"+(offToday?" · "+offToday+" off":""), "", "")}
-      ${tile("leave", TILE_ICONS.leave, "Time off",
+      ${!featureOn("leave") ? "" : tile("leave", TILE_ICONS.leave, "Time off",
         leaveThisWeek().length ? leaveThisWeek().length+" booked this week" : "Nobody booked off", "", "")}
     </div>
 
     <div class="sect">Paperwork</div>
     <div class="tiles">
-      ${tile("vos", TILE_ICONS.vos, "Dayworks",
+      ${!featureOn("dayworks") ? "" : tile("vos", TILE_ICONS.vos, "Dayworks",
         unsignedVos ? unsignedVos+" to be signed"
           : jobVos().length ? jobVos().length+" all signed" : "None raised yet",
         unsignedVos ? "amber" : "", unsignedVos || "")}
@@ -11486,7 +11511,7 @@ function projectView(){
           done ? "Published" : g ? g+" to complete" : "Ready to publish",
           done ? "" : g ? "amber" : "", done ? "" : (g||""));
       })()}
-      ${(function(){
+      ${!featureOn("rams") ? "" : (function(){
         const cur = currentRams(), all = ramsCurrentAll();
         const out = all.reduce((n, r)=>n + ramsOutstandingTotal(r), 0);
         return tile("rams", TILE_ICONS.rams, "RAMS",
@@ -12127,7 +12152,7 @@ function labourView(){
     </div>
     ${(function(){
       const missing = on.filter(l=>!hasContact(l));
-      if(!on.length || !missing.length) return "";
+      if(!featureOn("rams") || !on.length || !missing.length) return "";
       return `<div class="card" style="background:var(--warn-bg);box-shadow:none">
         <b style="color:var(--warn-700);font-weight:660">${missing.length} of ${on.length}
           ${missing.length===1?"has":"have"} no contact details</b>
@@ -12139,13 +12164,13 @@ function labourView(){
     ${on.length ? `<div class="sect">On site (${on.length})</div><div class="reggrid">${rows}</div>`
       : `<div class="card"><h3>Nobody added yet</h3><p>Add the gang working on this job.</p></div>`}
     ${add}
-    <button class="card" style="width:100%;text-align:left" data-go="leave">
+    ${!featureOn("leave") ? "" : `<button class="card" style="width:100%;text-align:left" data-go="leave">
       <div style="display:flex;align-items:center;gap:12px">
         <span style="flex:1"><b style="font-size:16px;font-weight:640;display:block">Time off</b>
           <span style="font-size:13px;color:var(--ink-3)">${leaveThisWeek().length} booked this week</span></span>
         <span style="color:var(--ink-3)">&rsaquo;</span>
       </div>
-    </button>
+    </button>`}
     ${off.length ? `<div class="sect">Left site (${off.length})</div><div class="reggrid">${offRows}</div>` : ""}`;
 }
 
@@ -17318,7 +17343,7 @@ function opHomeView(){
       ${tile("pickplant", TILE_ICONS.plant, "Plant inspection",
         !machines.length ? "No machines on site" : left ? left + " to check today" : "All checked today",
         machines.length && left ? "amber" : "", left || "")}
-      ${(() => { const n = opToSign();
+      ${!featureOn("rams") ? "" : (() => { const n = opToSign();
         return tile("rams", TILE_ICONS.rams, "RAMS",
           n ? n + " for you to sign"
           : cur ? "Rev " + revText(cur) + (ramsAll.length > 1 ? " + " + (ramsAll.length - 1) + " more" : "") + " — tap to read"
