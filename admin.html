@@ -431,6 +431,7 @@ body.psel .pcell.on > img, body.psel .pcell.on .pstage{transform:scale(.94)}
   .pfilt{white-space:normal;flex-wrap:wrap}
   .pfilt select{min-width:0;width:100%}
 }
+.recdel{margin-left:8px;color:#B3261E;font-size:12.5px}
 </style>
 </head>
 <body>
@@ -1794,6 +1795,16 @@ function hsHub(jobId){
 const hsHead = (jobId, title, sub, action) => { const job = jobById(jobId); return `
     <div class="crumbs"><a href="#/">Dashboard</a> › <a href="#/job/${jobId}">${esc(job.name)}</a> › <a href="#/job/${jobId}/hs">Health and safety</a> › ${esc(title)}</div>
     <div class="title"><h1>${esc(title)}</h1>${sub ? `<span class="sub">${esc(sub)}</span>` : ""}<span class="sp"></span>${action || ""}</div>`; };
+/* the admin can delete any record from these lists (it goes from the app too) */
+const recDel = r => roleKey() === "admin" ? ` <button type="button" class="lnk recdel" data-recdel="${esc(String(r.id))}" aria-label="Delete ${esc(r.ref || "record")}">Delete</button>` : "";
+function bindRecDel(jobId){
+  document.querySelectorAll("[data-recdel]").forEach(b => b.onclick = () => {
+    const r = list(jobId, "records").find(x => String(x.id) === b.dataset.recdel); if(!r) return;
+    confirmBox("Delete " + (r.ref || "this record") + "?", "It's removed for everyone, in the app too. This can't be undone.", "Delete", async () => {
+      try{ await deleteItem(jobId, "records", r.id); toast("Deleted"); route(); }catch(e){ toast(words(e)); }
+    });
+  });
+}
 const stat = (label, n, warn) => `<div class="stat${warn && n ? " warn" : ""}"><span>${label}</span><b>${n}</b></div>`;
 const attnList = (title, rows) => rows.length ? `<div class="attn panel" style="margin-top:0"><h2>${esc(title)}</h2><ul>${rows.map(r =>
   `<li class="${r.cls || "red"}">${TI.alert}<span class="tag">${esc(r.tag)}</span><span class="what">${r.what}</span><span class="when">${esc(r.when || "")}</span></li>`).join("")}</ul></div>` : "";
@@ -1810,7 +1821,7 @@ function hsBriefings(jobId){
       : s.started ? allClear("Every working day has its briefing.") : ""}
     <div class="panel"><h2>Briefings</h2>${recs.length ? `<table class="t"><tr><th>Date</th><th>Ref</th><th>Delivered by</th><th>CGC activities</th><th class="num">Attended</th><th>Status</th></tr>
       ${recs.map(r => { const d = r.data || {}; return `<tr><td>${short(r.date)}</td><td>${esc(r.ref || "—")}</td><td>${esc(d.deliveredBy || "—")}${d.position ? `<span class="sub2">${esc(d.position)}</span>` : ""}</td>
-        <td>${esc(String(d.cgcActivities || "—").slice(0, 90))}</td><td class="num">${att(r)}</td><td>${statusPill(r)}</td></tr>`; }).join("")}</table>`
+        <td>${esc(String(d.cgcActivities || "—").slice(0, 90))}</td><td class="num">${att(r)}</td><td>${statusPill(r)}${recDel(r)}</td></tr>`; }).join("")}</table>`
       : emptyState("No briefings yet", "Daily activity briefings done in the app show here.")}</div>`);
 }
 /* 2. excavation inspections */
@@ -1827,7 +1838,7 @@ function hsExcavations(jobId){
     <div class="panel"><h2>Inspections</h2>${recs.length ? `<table class="t"><tr><th>Date</th><th>Ref</th><th>Excavation</th><th>Where</th><th class="num">Depth</th><th>Support</th><th>Result</th><th>Status</th></tr>
       ${recs.map(r => { const d = r.data || {}; return `<tr><td>${short(r.date)}</td><td>${esc(r.ref || "—")}</td><td><b>${esc(d.ref || r.excRef || "—")}</b></td><td>${esc(d.location || "—")}</td>
         <td class="num">${d.depth ? esc(d.depth) + " m" : "—"}</td><td>${esc(d.support || "—")}</td>
-        <td>${d.safe === false ? `<span class="pill red">Not safe</span>` : d.safe === true ? `<span class="pill ok">Safe</span>` : "—"}</td><td>${statusPill(r)}</td></tr>`; }).join("")}</table>`
+        <td>${d.safe === false ? `<span class="pill red">Not safe</span>` : d.safe === true ? `<span class="pill ok">Safe</span>` : "—"}</td><td>${statusPill(r)}${recDel(r)}</td></tr>`; }).join("")}</table>`
       : emptyState("No inspections yet", "Excavation inspections done in the app show here.")}</div>`);
 }
 /* 3. HAVs */
@@ -1859,7 +1870,7 @@ function hsHavs(jobId){
       : emptyState("No HAVs records this week", "HAVs records are only needed on days vibrating tools are used.")}</div>
     <div class="panel"><h2>Records this week</h2>${recs.length ? `<table class="t"><tr><th>Date</th><th>Ref</th><th>Supervisor</th><th class="num">Entries</th><th class="num">Highest exposure</th><th>Status</th></tr>
       ${recs.map(r => { const d = r.data || {}, m = recMax(r); return `<tr><td>${short(r.date)}</td><td>${esc(r.ref || "—")}</td><td>${esc(d.supervisor || "—")}</td>
-        <td class="num">${(d.entries || []).length}</td><td class="num">${m ? `<span class="pill ${ptsCls(m)}">${m} points</span>` : "—"}</td><td>${statusPill(r)}</td></tr>`; }).join("")}</table>`
+        <td class="num">${(d.entries || []).length}</td><td class="num">${m ? `<span class="pill ${ptsCls(m)}">${m} points</span>` : "—"}</td><td>${statusPill(r)}${recDel(r)}</td></tr>`; }).join("")}</table>`
       : emptyState("Nothing this week", "")}</div>
     <p class="muted" style="margin:6px 0 0">The tools list is kept under <a href="#/hs/havs">Health &amp; safety › HAVs tools</a>.</p>`);
 }
@@ -1876,7 +1887,7 @@ function hsPlant(jobId){
     <div class="panel"><h2>Inspections</h2>${recs.length ? `<table class="t"><tr><th>Date</th><th>Ref</th><th>Machine</th><th>Result</th><th>Notes</th><th>Status</th></tr>
       ${recs.map(r => { const d = r.data || {}, x = m(r.plantId); return `<tr><td>${short(r.date)}</td><td>${esc(r.ref || "—")}</td><td>${name(x)}</td>
         <td>${d.safe === false ? `<span class="pill red">Not fit for use</span>` : d.safe === true ? `<span class="pill ok">Fit for use</span>` : "—"}</td>
-        <td>${esc(String(d.engineerNote || "").slice(0, 80) || "—")}</td><td>${statusPill(r)}</td></tr>`; }).join("")}</table>`
+        <td>${esc(String(d.engineerNote || "").slice(0, 80) || "—")}</td><td>${statusPill(r)}${recDel(r)}</td></tr>`; }).join("")}</table>`
       : emptyState("No inspections yet", "Plant inspections done in the app show here.")}</div>`);
 }
 /* 5–6. PUWER / LOLER (weekly) */
@@ -1891,7 +1902,7 @@ function hsWeekly(jobId, form){
     <div class="panel"><h2>Completed</h2>${recs.length ? `<table class="t"><tr><th>Week commencing</th><th>Done on</th><th>Ref</th><th class="num">Items inspected</th><th>Defects</th><th>Status</th></tr>
       ${recs.map(r => { const it = rows(r), bad = it.filter(x => x && x.ok === false); return `<tr><td>${nice(weekStart(r.date))}</td><td>${short(r.date)}</td><td>${esc(r.ref || "—")}</td>
         <td class="num">${it.length}</td><td>${bad.length ? `<span class="pill red">${plural(bad.length, "defect")}</span><span class="sub2">${esc(bad.map(x => x.tool || x.description).filter(Boolean).join(", "))}</span>` : `<span class="pill ok">None</span>`}</td>
-        <td>${statusPill(r)}</td></tr>`; }).join("")}</table>`
+        <td>${statusPill(r)}${recDel(r)}</td></tr>`; }).join("")}</table>`
       : emptyState("None completed yet", "Weekly " + (isP ? "PUWER registers" : "LOLER inspections") + " done in the app show here.")}</div>`);
 }
 /* 7. toolbox talks */
@@ -1906,7 +1917,7 @@ function hsToolbox(jobId){
     <div class="panel"><h2>Completed talks</h2>${recs.length ? `<table class="t"><tr><th>Date</th><th>Ref</th><th>Subject</th><th>Delivered by</th><th class="num">Attended</th><th>Status</th></tr>
       ${recs.map(r => { const d = r.data || {}, c = cat(r); return `<tr><td>${short(r.date)}</td><td>${esc(r.ref || "—")}</td>
         <td><b>${esc(d.subject || "—")}</b>${d.libraryTalk ? ` <span class="pill ${c === "Environmental" ? "env" : "ok"}">From library${c ? " · " + esc(c) : ""}</span>` : ""}</td>
-        <td>${esc(d.deliveredBy || "—")}</td><td class="num">${att(r)}</td><td>${statusPill(r)}</td></tr>`; }).join("")}</table>`
+        <td>${esc(d.deliveredBy || "—")}</td><td class="num">${att(r)}</td><td>${statusPill(r)}${recDel(r)}</td></tr>`; }).join("")}</table>`
       : emptyState("No toolbox talks yet", "Toolbox talks done in the app show here.")}</div>
     <p class="muted" style="margin:6px 0 0">The toolbox talk library is kept under <a href="#/hs/toolbox">Health &amp; safety › Toolbox talks</a>.</p>`);
 }
@@ -3565,7 +3576,7 @@ async function route(){
             const sub = h[3] || "";
             if(sub === "toolbox" && !LIB) await loadLibrary();
             if(sub === "havs" && !HAVT) await loadHavsTools();
-            const pg = hsPage(id, sub); html = pg.html; bind = pg.bind || (() => {});
+            const pg = hsPage(id, sub); html = pg.html; bind = () => { (pg.bind || (() => {}))(); bindRecDel(id); };
           }
           else html = await viewJob(id);
         }
