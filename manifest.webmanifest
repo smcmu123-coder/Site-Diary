@@ -37,5 +37,16 @@
   "id": "./",
   "display_override": [
     "standalone"
-  ]
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://smcmu123-coder.github.io/Site-Diary/manifest.webmanifest"
+    },
+    {
+      "platform": "webapp",
+      "url": "https://smcmu123-coder.github.io/site-diary/manifest.webmanifest"
+    }
+  ],
+  "prefer_related_applications": false
 }
