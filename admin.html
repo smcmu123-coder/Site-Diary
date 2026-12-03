@@ -3540,11 +3540,12 @@ function inviteLinkBox(p, url){
     + "You've been invited to join Cheltenham Green Civils on SiteHUB, our app for site diaries, plant checks, briefings and H&S records.\n\n"
     + "Tap the link below on your phone to set up your account. It only works once, so don't share it:\n"
     + url + "\n\n"
+    + "The link runs out after 24 hours. If it's stopped working, ask for a new one.\n\n"
     + "Once you're in, add SiteHUB to your home screen so it's always to hand.";
   modal(`<h3>Invite link for ${esc(p.full_name || p.email)}</h3>
     <p class="lead">Send this to them by WhatsApp or text. The link opens SiteHUB and asks them to set a password — the same as the email would.</p>
     <div class="f"><label>Message</label><textarea class="in" rows="8" readonly data-url style="font-size:13px;line-height:1.45">${esc(msg)}</textarea></div>
-    <div class="hint">It works once, and expires after a while — send it straight away. If it's too late, use <b>Get invite link</b> again. Any earlier invite email or link stops working.</div>
+    <div class="hint">It works once and runs out after 24 hours. If it's too late, use <b>Get invite link</b> again. Any earlier invite email or link stops working.</div>
     <div class="acts" style="justify-content:space-between;flex-wrap:wrap;margin-top:14px">
       <span><button class="btn line sm" data-copy>Copy message</button>
         <a class="btn line sm" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Send by WhatsApp</a>
