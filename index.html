@@ -17972,7 +17972,7 @@ function teamLinkBox(first, url){
   const w = document.createElement("div"); w.className = "scrim";
   w.innerHTML = `<div class="dlg" style="background:var(--card,#fff);border-radius:18px;padding:20px;max-width:440px;width:calc(100% - 32px);margin:auto">
     <h3 style="margin:0 0 6px">Invite link${first ? " for " + esc(first) : ""}</h3>
-    <p class="sub" style="margin:0 0 12px">Send it by WhatsApp or text. It opens SiteHUB and asks them for a password. It works once and expires after a while, so send it now.</p>
+    <p class="sub" style="margin:0 0 12px">Send it by WhatsApp or text. It opens SiteHUB and asks them for a password. It works once and runs out after 24 hours, so send it now.</p>
     <textarea class="in" rows="7" readonly style="font-size:13px;line-height:1.45">${esc(msg)}</textarea>
     <button class="btn" style="margin:12px 0 8px" data-lshare>Share</button>
     <button class="btn line" style="margin:0 0 8px" data-lcopy>Copy message</button>
