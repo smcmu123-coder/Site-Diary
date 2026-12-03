@@ -11582,6 +11582,9 @@ const TILE_ICONS = {
   /* camera */
   photos: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>`,
+  /* picture with an up arrow: photos from the phone's library */
+  upload: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M4 16l4.5-4.5 3.5 3.5 2.5-2.5L20 18"/><path d="M18 9V2.5M15.2 5.2 18 2.5l2.8 2.7"/></svg>`,
   /* Tracked excavator, side on: boom and dipper reaching up and left to a
      bucket, cab with a window, sat on tracks. */
   plant: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -13711,9 +13714,10 @@ function progressPick(useCamera, onDone){
   inp.type = "file"; inp.accept = "image/*"; inp.multiple = true;
   if(useCamera) inp.setAttribute("capture", "environment");
   inp.onchange = async () => {
-    const files = Array.from(inp.files || []).slice(0, 12);
+    const all = Array.from(inp.files || []), files = all.slice(0, 30);
     if(!files.length) return;
-    toast("Adding " + files.length + " photo" + (files.length === 1 ? "" : "s") + "…");
+    toast(all.length > files.length ? "Adding the first 30 photos — upload the rest after"
+      : "Adding " + files.length + " photo" + (files.length === 1 ? "" : "s") + "…");
     const shots = [];
     for(const f of files){ try{ shots.push(await bareShot(f)); }catch(e){} }
     onDone(shots);
@@ -13788,9 +13792,15 @@ function progressReview(shots, operative, takeMore){
       <div class="cr-foot">
         <button type="button" class="btn" data-crgo ${n ? "" : "disabled"}>${operative ? "Upload" : "Add"} ${n ? n + " photo" + (n === 1 ? "" : "s") : ""}</button>
         <div class="g2" style="margin:0"><button type="button" class="btn line" style="margin:0" data-crmore>Take more</button>
-          <button type="button" class="btn ghost" style="margin:0;color:var(--bad)" data-crbin>Discard all</button></div></div>`;
+          <button type="button" class="btn line" style="margin:0" data-crlib>Add from phone</button></div>
+        <button type="button" class="btn ghost" style="margin:0;color:var(--bad)" data-crbin>Discard all</button></div>`;
     wrap.querySelectorAll("[data-crx]").forEach(b => b.onclick = () => { shots.splice(Number(b.dataset.crx), 1); draw(); });
     wrap.querySelector("[data-crmore]").onclick = () => { wrap.remove(); takeMore(); };
+    wrap.querySelector("[data-crlib]").onclick = () => progressPick(false, got => {
+      const have = new Set(shots.map(x => x.src));
+      got.forEach(x => { if(!have.has(x.src)) shots.push(x); });
+      draw();
+    });
     wrap.querySelector("[data-crbin]").onclick = () => {
       if(!shots.length) return wrap.remove();
       askConfirm("Discard " + shots.length + " photo" + (shots.length === 1 ? "" : "s") + "?", "They haven't been uploaded.", "Discard", () => wrap.remove());
@@ -18469,7 +18479,8 @@ function opHomeView(){
         : opSheets.list.length ? "All signed — tap to look back"
         : opSheets.error === "off" ? "Not switched on yet" : !opSheets.at || opSheets.loading && !opSheets.list.length ? "Checking…" : "Nothing to sign",
         nSheets ? "amber" : "", nSheets || "")}
-      ${tile(`data-go="opprogress"`, TILE_ICONS.photos, "Progress photos", "Take photos of the work", "", "", "long")}
+      ${tile(`data-go="opprogress"`, TILE_ICONS.photos, "Take photos", "Progress photos of the work")}
+      ${tile(`data-go="opupload"`, TILE_ICONS.upload, "Upload photos", "Ones you took earlier today")}
       ${!featureOn("rams") ? "" : (() => { const n = opToSign();
         return tile(`data-go="rams"`, TILE_ICONS.rams, "RAMS",
           n ? n + " for you to sign"
@@ -18833,6 +18844,8 @@ function bindOperative(app){
   if(j) j.onchange = () => { opSheets = { list:[], loading:false, at:0, error:"" }; switchJob(j.value); };
   app.querySelectorAll("[data-opdoc]").forEach(b => b.onclick = () => go("opdoc", { id:b.getAttribute("data-opdoc") }));
   app.querySelectorAll('[data-go="opprogress"]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopImmediatePropagation(); progressCamera(true); });
+  app.querySelectorAll('[data-go="opupload"]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopImmediatePropagation();
+    progressPick(false, got => got.length ? progressReview(got, true, () => progressCamera(true, got)) : toast("Those photos couldn't be read")); });
   app.querySelectorAll("[data-ophv]").forEach(el => {
     const k = el.dataset.ophv;
     const apply = () => { view[k] = el.value; if(k === "date" || k === "tool" || el.tagName === "SELECT") render(); else {
@@ -18986,7 +18999,7 @@ function tourRole(){
 }
 const tArt = {
   hello: `<div class="ta-hello"><img src="${LOGO}" alt=""><span class="ta-pulse"></span></div>`,
-  tiles: `<div class="ta-grid"><i class="ta-t ta-tap">Plant<br>inspection</i><i class="ta-t">Briefings<br>&amp; talks</i><i class="ta-t ta-long">Progress photos</i></div>`,
+  tiles: `<div class="ta-grid"><i class="ta-t ta-tap">Plant<br>inspection</i><i class="ta-t">Briefings<br>&amp; talks</i><i class="ta-t">Take<br>photos</i><i class="ta-t">Upload<br>photos</i></div>`,
   check: `<div class="ta-list"><b><span class="ta-yes">Yes</span> Engine oil level</b><b><span class="ta-yes" style="animation-delay:.5s">Yes</span> Tracks and pins</b><b><span class="ta-no">No</span> Beacon working</b><em class="ta-sign">Signed · Kev Brown</em></div>`,
   sign: `<div class="ta-sheet"><b>Toolbox talk</b><i></i><i></i><i style="width:60%"></i><svg viewBox="0 0 220 60" class="ta-sig"><path d="M10 40 C 30 10, 45 55, 60 30 S 90 15, 100 40 S 130 50, 150 25 S 190 30, 210 35"/></svg></div>`,
   camera: `<div class="ta-cam"><span class="ta-flash"></span><span class="ta-count">3 taken</span><div class="ta-bar"><i class="ta-thumb"></i><i class="ta-shut"></i><i class="ta-done">Done</i></div></div>`,
@@ -19010,7 +19023,7 @@ function tourSteps(){
     { art:tArt.tiles, title:"Your home screen", body:"A tile for each job you do. The days along the top let you look back at what you did earlier in the week." },
     { art:tArt.check, title:"Check your machine", body:"Tap Plant inspection, pick your machine and go down the list. Anything wrong, say what. Sign at the bottom. Whoever checks it that day signs that day." },
     { art:tArt.sign, title:"Sign briefings and talks", body:"Briefings & talks shows what's waiting. Read it, then sign with your finger." },
-    { art:tArt.camera, title:"Progress photos", body:"Tap the tile and the camera opens. Take as many as you like, tap Done, remove any you don't want, then Upload. Once uploaded they can't be deleted." },
+    { art:tArt.camera, title:"Progress photos", body:"Tap Take photos and the camera opens, or Upload photos to pick ones you took earlier from your phone. Remove any you don't want, then Upload. Once uploaded they can't be deleted." },
     { art:tArt.havs, title:"Log your HAVs", body:"Pick the tool and how long you used it. It tells you how long you've got left. Over 100 points you can keep working; at 400, stop for the day." },
     pull];
   if(role === "dash") return [hello,
