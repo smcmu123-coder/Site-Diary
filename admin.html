@@ -2633,6 +2633,18 @@ function allocNext(id){
   return null;
 }
 /* everyone the office can allocate: SiteHUB users and people without a login */
+/* "5 mins ago", "3 hours ago", "2 days ago" */
+function staffAgo(ts){
+  const t = ts ? new Date(ts).getTime() : 0;
+  if(!t) return "";
+  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if(m < 2) return "just now";
+  if(m < 60) return m + " mins ago";
+  const h = Math.round(m / 60);
+  if(h < 24) return h + (h === 1 ? " hour ago" : " hours ago");
+  const d = Math.round(h / 24);
+  return d + (d === 1 ? " day ago" : " days ago");
+}
 function staffPeople(){
   const co = ((S.me || {}).company || {}).name || "";
   const users = (S.team || []).filter(p => p.role_key !== "hire_controller").map(p => ({ id:p.id, user:true, name:p.full_name || p.email, trade:p.role_name || "",
@@ -3258,7 +3270,9 @@ async function viewStaff(){
     .map(id => ({ id, on:(ALLOC.by[id] || []).filter(e => isOn(e.x, today()) || (e.x.onDate || "") > today()) }))
     .filter(x => x.on.length);
   const row = p => {
-    const status = !p.user ? `<span class="pill">No login</span>` : !p.active ? `<span class="pill red">Access off</span>` : !p.joined ? `<span class="pill amber">Invite sent</span>` : `<span class="pill ok">Active</span>`;
+    const seen = p.user && p.joined ? staffAgo(p.raw.last_seen_at || p.raw.last_sign_in_at) : "";
+    const status = (!p.user ? `<span class="pill">No login</span>` : !p.active ? `<span class="pill red">Access off</span>` : !p.joined ? `<span class="pill amber">Invite sent</span>` : `<span class="pill ok">Active user</span>`)
+      + (p.user && p.joined ? `<span class="sub2">${seen ? "Last used " + esc(seen) : "Not used yet"}</span>` : "");
     const jt = jobsText(p);
     const canEdit = p.user ? (manage || alloc) : can("labour", "manage") === "all";
     return `<tr class="${p.user && !p.active ? "off" : ""}">
