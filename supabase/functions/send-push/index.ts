@@ -1,10 +1,17 @@
 // SiteHUB — send-push
-// Phone notifications. For now: a Daily Activities Briefing is ready to sign.
+// Phone notifications.
 //   { type:"briefing", job_id, record_id, job_name, people?:[labour ids] }
-// Who gets it is worked out in the database (push_briefing_targets): people on
-// that briefing who haven't signed and have a SiteHUB login — and only when the
-// person asking is a site manager or above on the job.
-// Replies { targets, sent, without:[names with no phone set up] }.
+//       a Daily Activities Briefing is ready to sign (or a reminder) — to the people
+//       on it who haven't signed; only a site manager or above on the job can send
+//   { type:"defects", job_id, job_name, ids:[defect ids] }
+//       new plant defects — to the project and site managers on the job
+//   { type:"havs", job_id, job_name, item_id }
+//       a HAVs entry — if it took that person over the action value (100 points)
+//       today, the project and site managers on the job are told
+//   { type:"rule-test", rule_id }
+//       a scheduled notification from the console, sent to the person testing it
+// Nothing is sent twice (push_sent).
+// Replies { targets, sent, people, without:[names with no phone set up] }.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendPush } from "./webpush.ts";
@@ -46,48 +53,118 @@ Deno.serve(async (req) => {
     const admin = createClient(url, master, { auth: { persistSession: false, autoRefreshToken: false } });
 
     const b = await req.json().catch(() => ({}));
-    if (b.type !== "briefing" || !b.job_id || !b.record_id) return reply({ error: "Nothing to send" }, 400);
-    const people = Array.isArray(b.people) && b.people.length ? b.people.map(String) : null;
-
-    const { data: targets, error: te } = await asUser.rpc("push_briefing_targets",
-      { p_job: b.job_id, p_record: String(b.record_id), p_people: people });
-    if (te) return reply({ error: te.message }, /42501/.test(te.code ?? "") ? 403 : 400);
-    const list = (targets ?? []) as { user_id: string; person: string; name: string }[];
-    if (!list.length) return reply({ targets: 0, sent: 0, without: [] });
-
     const { data: v } = await admin.rpc("push_vapid");
     const vapid = Array.isArray(v) ? v[0] : v;
     if (!vapid) return reply({ error: "Notifications aren't set up yet (no keys)." }, 500);
-
-    const ids = [...new Set(list.map((t) => t.user_id))];
-    const { data: subs, error: se } = await admin.from("push_subscriptions")
-      .select("endpoint, user_id, p256dh, auth").in("user_id", ids);
-    if (se) return reply({ error: se.message }, 500);
-
     const job = String(b.job_name || "your job").slice(0, 60);
-    const message = {
-      title: people ? "Reminder: briefing to sign" : "Briefing ready to sign",
-      body: `Today's Daily Activities Briefing for ${job} is ready. Tap to read and sign it.`,
-      tag: "briefing-" + b.record_id,
-      url: "./?open=sign",
-    };
-    let sent = 0;
-    const reached = new Set<string>();
-    await Promise.all((subs ?? []).map(async (s) => {
-      try {
-        const status = await sendPush(s, message, { pub: vapid.vapid_public, priv: vapid.vapid_private, subject: vapid.subject });
-        if (status >= 200 && status < 300) {
-          sent++; reached.add(s.user_id);
-          await admin.from("push_subscriptions").update({ last_ok_at: new Date().toISOString() }).eq("endpoint", s.endpoint);
-        } else if (status === 404 || status === 410) {
-          await admin.from("push_subscriptions").delete().eq("endpoint", s.endpoint);   // that phone has gone
-        } else {
-          console.log("push failed", status, s.endpoint.slice(0, 60));
-        }
-      } catch (e) { console.log("push error", String(e)); }
-    }));
-    const without = [...new Set(list.filter((t) => !reached.has(t.user_id)).map((t) => t.name || "Someone"))];
-    return reply({ targets: ids.length, sent, people: reached.size, without });
+
+    // send one message to a set of people; returns who it reached
+    async function deliver(list: { user_id: string; name: string }[], message: Record<string, unknown>) {
+      const ids = [...new Set(list.map((t) => t.user_id))];
+      if (!ids.length) return { targets: 0, sent: 0, people: 0, without: [] as string[] };
+      const { data: subs, error: se } = await admin.from("push_subscriptions")
+        .select("endpoint, user_id, p256dh, auth").in("user_id", ids);
+      if (se) throw se;
+      let sent = 0;
+      const reached = new Set<string>();
+      await Promise.all((subs ?? []).map(async (s) => {
+        try {
+          const status = await sendPush(s, message, { pub: vapid.vapid_public, priv: vapid.vapid_private, subject: vapid.subject });
+          if (status >= 200 && status < 300) {
+            sent++; reached.add(s.user_id);
+            await admin.from("push_subscriptions").update({ last_ok_at: new Date().toISOString() }).eq("endpoint", s.endpoint);
+          } else if (status === 404 || status === 410) {
+            await admin.from("push_subscriptions").delete().eq("endpoint", s.endpoint);   // that phone has gone
+          } else console.log("push failed", status, s.endpoint.slice(0, 60));
+        } catch (e) { console.log("push error", String(e)); }
+      }));
+      const without = [...new Set(list.filter((t) => !reached.has(t.user_id)).map((t) => t.name || "Someone"))];
+      return { targets: ids.length, sent, people: reached.size, without };
+    }
+    // claim a notification so it only ever goes once
+    async function once(key: string) {
+      const { data, error } = await admin.from("push_sent").insert({ key }).select("key");
+      return !error && !!(data && data.length);
+    }
+    async function managers(jobId: string) {
+      const { data, error } = await asUser.rpc("push_job_managers", { p_job: jobId });
+      if (error) throw Object.assign(new Error(error.message), { code: error.code });
+      return (data ?? []) as { user_id: string; name: string }[];
+    }
+
+    if (b.type === "briefing") {
+      if (!b.job_id || !b.record_id) return reply({ error: "Nothing to send" }, 400);
+      const people = Array.isArray(b.people) && b.people.length ? b.people.map(String) : null;
+      const { data: targets, error: te } = await asUser.rpc("push_briefing_targets",
+        { p_job: b.job_id, p_record: String(b.record_id), p_people: people });
+      if (te) return reply({ error: te.message }, /42501/.test(te.code ?? "") ? 403 : 400);
+      return reply(await deliver((targets ?? []) as { user_id: string; name: string }[], {
+        title: people ? "Reminder: briefing to sign" : "Briefing ready to sign",
+        body: `Today's Daily Activities Briefing for ${job} is ready. Tap to read and sign it.`,
+        tag: "briefing-" + b.record_id, url: "./?open=sign",
+      }));
+    }
+
+    if (b.type === "defects") {
+      if (!b.job_id || !Array.isArray(b.ids) || !b.ids.length) return reply({ error: "Nothing to send" }, 400);
+      const to = await managers(b.job_id);
+      const { data: rows } = await admin.from("job_items").select("item_id, data")
+        .eq("job_id", b.job_id).eq("kind", "defects").eq("deleted", false).in("item_id", b.ids.slice(0, 30).map(String));
+      const { data: plant } = await admin.from("job_items").select("item_id, data").eq("job_id", b.job_id).eq("kind", "plant");
+      const fresh: Record<string, unknown>[] = [];
+      for (const r of rows ?? []) {
+        const d = r.data as Record<string, any>;
+        if (d.status !== "open") continue;
+        if (await once("defect:" + b.job_id + ":" + r.item_id)) fresh.push(d);
+      }
+      if (!fresh.length) return reply({ targets: 0, sent: 0, people: 0, without: [] });
+      const name = (d: Record<string, any>) => {
+        const m = (plant ?? []).find((p) => String((p.data as any)?.id ?? p.item_id) === String(d.plantId));
+        const md = (m?.data ?? {}) as Record<string, any>;
+        return [md.item, md.fleetNo].filter(Boolean).join(" ").trim() || "a machine";
+      };
+      const first = fresh[0] as Record<string, any>;
+      const unsafe = fresh.some((d: any) => d.unsafe);
+      return reply(await deliver(to, {
+        title: (unsafe ? "Not fit for use — " : "") + (fresh.length === 1 ? "Plant defect reported" : fresh.length + " plant defects reported"),
+        body: fresh.length === 1
+          ? `${name(first)} on ${job}: ${String(first.description || first.item || "defect").slice(0, 120)}${first.reportedBy ? " (" + first.reportedBy + ")" : ""}`
+          : `${name(first)} on ${job}${first.reportedBy ? ", reported by " + first.reportedBy : ""}. Tap to see them.`,
+        tag: "defect-" + b.job_id + "-" + (first.plantId || ""), url: "./",
+      }));
+    }
+
+    if (b.type === "havs") {
+      if (!b.job_id || !b.item_id) return reply({ error: "Nothing to send" }, 400);
+      const { data: row } = await admin.from("job_items").select("data")
+        .eq("job_id", b.job_id).eq("kind", "havslog").eq("item_id", String(b.item_id)).eq("deleted", false).maybeSingle();
+      const e = (row?.data ?? null) as Record<string, any> | null;
+      if (!e || !e.date) return reply({ targets: 0, sent: 0, people: 0, without: [] });
+      const who = (x: Record<string, any>) => x.userId || x.personId || x.operative;
+      const { data: day } = await admin.from("job_items").select("data")
+        .eq("kind", "havslog").eq("deleted", false).eq("data->>date", e.date);
+      const pts = (day ?? []).map((d) => d.data as Record<string, any>).filter((x) => who(x) === who(e))
+        .reduce((n, x) => n + 2 * Math.pow(Number(x.magnitude) || 0, 2) * (Number(x.minutes) || 0) / 60, 0);
+      if (pts < 100) return reply({ targets: 0, sent: 0, people: 0, without: [], points: Math.round(pts) });
+      if (!(await once("havs:" + who(e) + ":" + e.date))) return reply({ targets: 0, sent: 0, people: 0, without: [], already: true });
+      const to = await managers(b.job_id);
+      return reply(await deliver(to, {
+        title: "Over the HAVs action value",
+        body: `${e.operative || "Someone"} on ${job} is at ${Math.round(pts)} points today (action value 100, limit 400).`,
+        tag: "havs-" + who(e) + "-" + e.date, url: "./",
+      }));
+    }
+
+    if (b.type === "rule-test") {
+      const { data: rule, error: re } = await asUser.from("push_rules").select("title, body").eq("id", String(b.rule_id)).maybeSingle();
+      if (re || !rule) return reply({ error: "That notification can't be found" }, 404);
+      const { data: me } = await asUser.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
+      if (!me?.user) return reply({ error: "Sign in first" }, 401);
+      return reply(await deliver([{ user_id: me.user.id, name: "You" }], {
+        title: rule.title, body: rule.body || "", tag: "rule-test", url: "./" }));
+    }
+
+    return reply({ error: "Nothing to send" }, 400);
   } catch (e) {
     return reply({ error: String((e as Error)?.message ?? e) }, 500);
   }

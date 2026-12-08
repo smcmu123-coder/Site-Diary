@@ -194,6 +194,8 @@ textarea.in{min-height:80px;resize:vertical}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 14px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
+label.chip{border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--ink-2);display:inline-flex;gap:6px;align-items:center;cursor:pointer;background:#fff}
+label.chip input{margin:0}
 .chips button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 13px;font-size:13px;font-weight:600;color:var(--ink-2)}
 .chips button.on{background:var(--green);border-color:var(--green);color:#fff}
 
@@ -750,6 +752,7 @@ function shell(active, inner){
         <a href="#/plant" class="${active === "fleet" ? "on" : ""}">${TI.plant}Plant</a>
         <a href="#/staff" class="${active === "staff" ? "on" : ""}">${ICON.staff}People</a>
         <a href="#/hs" class="${active === "hs" ? "on" : ""}">${TI.hs}Health &amp; safety</a>
+        ${myRank() >= 70 || isAdmin() ? `<a href="#/notify" class="${active === "notify" ? "on" : ""}">${SVG('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>')}Notifications</a>` : ""}
         ${isAdmin() ? `<a href="#/admin" class="${active === "admin" ? "on" : ""}">${ICON.admin}Admin</a>` : ""}`}
       </nav>
       <div class="me"><b>${esc(me.full_name || me.email || "")}</b>${esc((me.role || {}).name || "")}
@@ -763,6 +766,88 @@ function shell(active, inner){
       <footer class="foot"><span>Cheltenham Green Civils · SiteHUB admin</span>
         <span>Updated ${new Date().toLocaleString("en-GB", { day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" })}</span></footer></main>
   </div>`;
+}
+
+/* -------------------------------------------------------- notifications
+   Phone notifications. The fixed ones always happen; the scheduled ones are
+   set up here: a message to chosen roles on chosen days at a set time. */
+const NOTIFY_ROLES = [["operative","Operatives"],["site_manager","Site managers"],["project_manager","Project managers"],
+  ["contracts_manager","Contracts managers"],["qs","QS"],["director","Directors"]];
+const NOTIFY_DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+let RULES = null;
+async function loadRules(){
+  const { data, error } = await sb.from("push_rules").select("*").order("at_time");
+  RULES = error ? { error:words(error), items:[] } : { items:data || [] };
+  return RULES;
+}
+async function viewNotify(){
+  await loadRules();
+  const roleNames = r => (r.roles || []).map(k => (NOTIFY_ROLES.find(x => x[0] === k) || [k, k])[1]).join(", ") || "Nobody";
+  const dayNames = r => { const d = (r.days || []).slice().sort(); return d.join() === "1,2,3,4,5" ? "Mon–Fri" : d.join() === "1,2,3,4,5,6,7" ? "Every day" : d.map(n => NOTIFY_DAYS[n - 1]).join(", "); };
+  const fixed = [
+    ["Briefing ready to sign", "Operatives on the briefing", "When the Daily Activities Briefing is sent for signing, and from the Remind button"],
+    ["Plant defect reported", "Project managers and site managers on the job", "As soon as a defect is put on a plant inspection"],
+    ["Over the HAVs action value", "Project managers and site managers on the job", "When someone's HAVs for the day goes over 100 points"]];
+  return shell("notify", `
+    <div class="title"><h1>Notifications</h1><span class="sub">Messages to people's phones, even with SiteHUB closed</span></div>
+    <div class="panel"><h2>Always sent</h2>
+      <table class="t"><tr><th>Notification</th><th>Who gets it</th><th>When</th></tr>
+      ${fixed.map(f => `<tr><td><b>${esc(f[0])}</b></td><td>${esc(f[1])}</td><td>${esc(f[2])}</td></tr>`).join("")}</table>
+      <p class="fn">Each person turns notifications on once on their own phone (SiteHUB asks them on the home screen). On iPhones SiteHUB has to be on the home screen first.</p></div>
+    <div class="panel"><h2>Scheduled</h2>
+      <p class="fn" style="margin-top:0;color:var(--amber)">Scheduled notifications are set up but not being sent yet — the timer that sends them at the set time still needs switching on.</p>
+      ${RULES.error ? `<p class="empty">${esc(RULES.error)}</p>` : RULES.items.length
+        ? `<table class="t"><tr><th>Notification</th><th>Who gets it</th><th>When</th><th></th><th></th></tr>
+          ${RULES.items.map(r => `<tr><td><b>${esc(r.title)}</b><span class="sub2">${esc(r.body || "")}</span></td>
+            <td>${esc(roleNames(r))}</td><td>${esc(dayNames(r))} at ${esc(String(r.at_time).slice(0, 5))}</td>
+            <td>${r.active ? `<span class="pill ok">On</span>` : `<span class="pill">Off</span>`}</td>
+            <td style="white-space:nowrap"><button class="lnk" data-rtest="${r.id}">Send me a test</button> · <button class="lnk" data-redit="${r.id}">Edit</button></td></tr>`).join("")}</table>`
+        : `<p class="empty">None yet.</p>`}
+      <div class="acts" style="justify-content:flex-start;margin-top:14px"><button class="btn" data-radd>+ Add a scheduled notification</button></div></div>`);
+}
+function ruleForm(r){
+  const v = r || { title:"", body:"", roles:[], days:[1,2,3,4,5], at_time:"08:00", active:true };
+  modal(`<h3>${r ? "Edit" : "New"} scheduled notification</h3>
+    <div class="f"><label>Title</label><input class="in" data-k="title" value="${esc(v.title)}" placeholder="e.g. Daily diary reminder" maxlength="60"></div>
+    <div class="f"><label>Message</label><textarea class="in" data-k="body" rows="2" maxlength="160" placeholder="e.g. Don't forget today's site diary.">${esc(v.body || "")}</textarea></div>
+    <div class="f"><label>Who gets it</label><div class="chips">${NOTIFY_ROLES.map(([k, n]) => `<label class="chip"><input type="checkbox" data-role="${k}" ${(v.roles || []).includes(k) ? "checked" : ""}> ${esc(n)}</label>`).join(" ")}</div>
+      <div class="hint">Everyone in those roles who's on a live job.</div></div>
+    <div class="f"><label>Days</label><div class="chips">${NOTIFY_DAYS.map((d, i) => `<label class="chip"><input type="checkbox" data-day="${i + 1}" ${(v.days || []).includes(i + 1) ? "checked" : ""}> ${d}</label>`).join(" ")}</div></div>
+    <div class="f"><label>Time</label><input class="in" type="time" data-k="at_time" value="${esc(String(v.at_time).slice(0, 5))}" style="max-width:140px"></div>
+    <div class="f"><label class="chip"><input type="checkbox" data-k="active" ${v.active ? "checked" : ""}> Switched on</label></div>
+    <p class="err" hidden></p>
+    <div class="acts" style="justify-content:space-between"><span>${r ? `<button class="btn danger sm" data-rdel>Delete</button>` : ""}</span>
+      <span><button class="btn ghost" data-no>Cancel</button> <button class="btn" data-yes>${r ? "Save" : "Add"}</button></span></div>`, (d, close) => {
+    const err = t => { const e = d.querySelector(".err"); e.textContent = t; e.hidden = !t; };
+    d.querySelector("[data-no]").onclick = close;
+    const del = d.querySelector("[data-rdel]");
+    if(del) del.onclick = () => { close(); confirmBox("Delete " + r.title + "?", "It stops being sent.", "Delete", async () => {
+      const { error } = await sb.from("push_rules").delete().eq("id", r.id); if(error) return toast(words(error)); toast("Deleted"); route(); }); };
+    d.querySelector("[data-yes]").onclick = async () => {
+      const row = { title:d.querySelector('[data-k="title"]').value.trim(), body:d.querySelector('[data-k="body"]').value.trim(),
+        at_time:d.querySelector('[data-k="at_time"]').value || "08:00", active:d.querySelector('[data-k="active"]').checked,
+        roles:[...d.querySelectorAll("[data-role]:checked")].map(x => x.dataset.role),
+        days:[...d.querySelectorAll("[data-day]:checked")].map(x => Number(x.dataset.day)), updated_at:new Date().toISOString() };
+      if(!row.title) return err("Give it a title");
+      if(!row.roles.length) return err("Pick who gets it");
+      if(!row.days.length) return err("Pick at least one day");
+      const q = r ? sb.from("push_rules").update(row).eq("id", r.id) : sb.from("push_rules").insert(row);
+      const { error } = await q;
+      if(error) return err(words(error));
+      close(); toast(r ? "Saved" : "Added"); route();
+    };
+  });
+}
+function bindNotify(){
+  const add = $("[data-radd]"); if(add) add.onclick = () => ruleForm(null);
+  document.querySelectorAll("[data-redit]").forEach(b => b.onclick = () => ruleForm((RULES.items || []).find(r => r.id === b.dataset.redit)));
+  document.querySelectorAll("[data-rtest]").forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    const { data, error } = await sb.functions.invoke("send-push", { body:{ type:"rule-test", rule_id:b.dataset.rtest } });
+    b.disabled = false;
+    if(error || (data && data.error)) return toast("Couldn't send: " + ((data && data.error) || words(error)));
+    toast(data && data.people ? "Sent to your phone" : "Not sent — turn notifications on in the SiteHUB app on your phone first");
+  });
 }
 
 /* ------------------------------------------------------------ dashboard */
@@ -3664,6 +3749,7 @@ async function route(){
     if(isHireOnly()){ html = await viewHireAll(); bind = bindHire; }
     else if(h[0] === "plant"){ html = await viewFleet(); bind = bindFleet; }
     else if(h[0] === "staff"){ html = await viewStaff(); bind = bindStaff; }
+    else if(h[0] === "notify" && (myRank() >= 70 || isAdmin())){ html = await viewNotify(); bind = bindNotify; }
     else if(h[0] === "admin" && isAdmin()){ html = await viewAdmin(); }
     else if(h[0] === "hs"){ html = await viewHs(h[1]); bind = () => { if(h[1] === "toolbox") bindLibrary(); if(h[1] === "havs") bindHavsTools(); }; }
     else if(h[0] === "archived"){ html = await viewArchived(); }
