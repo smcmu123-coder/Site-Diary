@@ -36,3 +36,17 @@ revoke all on function public.push_job_managers(uuid) from public, anon;
 grant execute on function public.push_job_managers(uuid) to authenticated;
 -- seeded switched off: "Daily diary reminder" (site & project managers, Mon–Fri 16:00)
 -- and "Plant inspections" (operatives, Mon–Fri 07:30)
+
+-- contracts managers and QSs in the company, told when a site diary is submitted
+create or replace function public.push_diary_targets(p_job uuid)
+ returns table(user_id uuid, name text) language plpgsql stable security definer set search_path to ''
+as $f$
+begin
+  if auth.uid() is null or not exists (select 1 from public.job_members m where m.job_id = p_job and m.user_id = auth.uid()) then
+    raise exception 'Not on this job' using errcode = '42501';
+  end if;
+  return query select p.id, p.full_name from public.profiles p left join public.roles r on r.id = p.role_id
+   where p.active and p.company_id = private.my_company_id() and r.key in ('contracts_manager', 'qs') and p.id <> auth.uid();
+end $f$;
+revoke all on function public.push_diary_targets(uuid) from public, anon;
+grant execute on function public.push_diary_targets(uuid) to authenticated;

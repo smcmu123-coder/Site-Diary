@@ -787,7 +787,8 @@ async function viewNotify(){
   const fixed = [
     ["Briefing ready to sign", "Operatives on the briefing", "When the Daily Activities Briefing is sent for signing, and from the Remind button"],
     ["Plant defect reported", "Project managers and site managers on the job", "As soon as a defect is put on a plant inspection"],
-    ["Over the HAVs action value", "Project managers and site managers on the job", "When someone's HAVs for the day goes over 100 points"]];
+    ["Over the HAVs action value", "Project managers and site managers on the job", "When someone's HAVs for the day goes over 100 points"],
+    ["Site diary submitted", "Contracts managers and QSs", "When a site diary is signed off on site (and again if it's amended)"]];
   return shell("notify", `
     <div class="title"><h1>Notifications</h1><span class="sub">Messages to people's phones, even with SiteHUB closed</span></div>
     <div class="panel"><h2>Always sent</h2>

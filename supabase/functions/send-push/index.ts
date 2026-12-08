@@ -8,6 +8,8 @@
 //   { type:"havs", job_id, job_name, item_id }
 //       a HAVs entry — if it took that person over the action value (100 points)
 //       today, the project and site managers on the job are told
+//   { type:"diary", job_id, job_name, record_id }
+//       a site diary has been submitted — to the contracts managers and QSs
 //   { type:"rule-test", rule_id }
 //       a scheduled notification from the console, sent to the person testing it
 // Nothing is sent twice (push_sent).
@@ -152,6 +154,23 @@ Deno.serve(async (req) => {
         title: "Over the HAVs action value",
         body: `${e.operative || "Someone"} on ${job} is at ${Math.round(pts)} points today (action value 100, limit 400).`,
         tag: "havs-" + who(e) + "-" + e.date, url: "./",
+      }));
+    }
+
+    if (b.type === "diary") {
+      if (!b.job_id || !b.record_id) return reply({ error: "Nothing to send" }, 400);
+      const { data: rec } = await admin.from("job_items").select("data")
+        .eq("job_id", b.job_id).eq("kind", "records").eq("item_id", String(b.record_id)).eq("deleted", false).maybeSingle();
+      const r = (rec?.data ?? null) as Record<string, any> | null;
+      if (!r || (r.form && r.form !== "diary") || r.status !== "submitted") return reply({ targets: 0, sent: 0, people: 0, without: [] });
+      const { data: to, error: de } = await asUser.rpc("push_diary_targets", { p_job: b.job_id });
+      if (de) return reply({ error: de.message }, /42501/.test(de.code ?? "") ? 403 : 400);
+      if (!(await once("diary:" + b.job_id + ":" + b.record_id + ":" + (r.version || 1)))) return reply({ targets: 0, sent: 0, people: 0, without: [], already: true });
+      const day = r.date ? new Date(r.date + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "Europe/London" }) : "today";
+      return reply(await deliver((to ?? []) as { user_id: string; name: string }[], {
+        title: "Site diary submitted",
+        body: `${job} — ${day}${r.by ? ", by " + r.by : ""}${(r.version || 1) > 1 ? " (amended)" : ""}.`,
+        tag: "diary-" + b.job_id + "-" + (r.date || ""), url: "./",
       }));
     }
 
