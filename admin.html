@@ -384,8 +384,15 @@ details.sigs{margin-top:14px}details.sigs summary{cursor:pointer;font-weight:650
 .bp img{width:100%;aspect-ratio:210/297;object-fit:contain;background:#fff;border:1px solid #DDE2DE;border-radius:8px}
 .bp input{position:absolute;top:8px;left:8px;width:18px;height:18px}
 .bp span b{display:block;font-size:13px}
-.sectiles.five{grid-template-columns:repeat(6,minmax(0,1fr))}
-@media (max-width:1300px){ .sectiles.five{grid-template-columns:repeat(3,minmax(0,1fr))} }
+.sectiles.five{grid-template-columns:repeat(7,minmax(0,1fr))}
+@media (max-width:1500px){ .sectiles.five{grid-template-columns:repeat(4,minmax(0,1fr))} }
+@media (max-width:1100px){ .sectiles.five{grid-template-columns:repeat(3,minmax(0,1fr))} }
+.dv h2{margin-top:0}.dv .kv{display:grid;grid-template-columns:180px 1fr;gap:6px 16px;font-size:14px}.dv .kv span{color:#4f5a53}
+.dv .item{border-top:1px solid #E6EAE7;padding:10px 0}.dv .item:first-child{border-top:0;padding-top:0}
+.dv .sig{height:64px;background:#fff;border:1px solid #DDE2DE;border-radius:8px;padding:4px 10px}
+.dv .ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.dv .ph img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:#eef1ef;cursor:zoom-in}
+@media print{ .side,.topbar,.foot,.noprint{display:none!important} .dv .panel{break-inside:avoid} }
 .pday{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#4f5a53;margin:22px 0 10px}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
 .pcell{display:flex;flex-direction:column;gap:6px;text-align:left;cursor:zoom-in}
@@ -726,6 +733,7 @@ const TI = {
   timesheets: `<svg class="ico app" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`,
   hs: `<svg class="ico app" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z"/> <path d="M4 7.5 12 11l8-3.5M12 11v9"/></svg>`,
   hire: `<svg class="ico app" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.7 6.7a1.4 1.4 0 0 1-2 0z"/><circle cx="8" cy="8" r="1.6"/></svg>`,
+  diaries: `<svg class="ico app" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h11a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5H6z"/><path d="M6 3.5v18"/><path d="M9.5 8h5.5M9.5 11.5h5.5M9.5 15h3.5"/></svg>`,
   alert: SVG('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
   ok: SVG('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>')
 };
@@ -1091,11 +1099,90 @@ async function viewJob(jobId){
       ${tile("hs", "Overdue forms", (n => n ? plural(n, "form") + " overdue" : "All up to date")(hsOverdueCount(jobId)),
         hsOverdueCount(jobId) ? `<span class="flag red">Overdue</span>` : "")}
       ${tile("photos", "Progress photos", (n => n ? plural(n, "photo") : "None yet")(list(jobId, "progress").length))}
+      ${tile("diaries", "Site diaries", (n => n ? plural(n, "diary").replace("diarys", "diaries") : "None yet")(diaries(jobId).length))}
     </div>
     <div class="attn panel"><h2>Needs attention</h2>${attn.length
       ? `<ul>${attn.map(a => `<li class="${a.cls}">${TI.alert}<span class="tag">${a.tag}</span><span class="what">${a.what}</span><span class="when">${a.when}</span>
           <a class="lnk" href="#/job/${jobId}/${a.href}">Open</a></li>`).join("")}</ul>`
       : `<div class="clear">${TI.ok}Nothing to look at — no open plant defects and examinations are all in hand.</div>`}</div>`);
+}
+
+/* ------------------------------------------------------- site diaries
+   Every diary filled in on site, newest first; open one to read it all —
+   labour, plant, work done, dayworks, excavations, visitors, delays, H&S,
+   photos and the signature — and print it. */
+function diariesView(jobId){
+  const job = jobById(jobId);
+  const all = list(jobId, "records").filter(r => (r.form || "diary") === "diary").sort(byNewest);
+  const onSite = d => ((d.labourTable || []).filter(x => x && x.onSite === true)).length;
+  return shell("dash", `
+    <div class="crumbs"><a href="#/">Dashboard</a> › <a href="#/job/${jobId}">${esc(job.name)}</a> › Site diaries</div>
+    <div class="title"><h1>Site diaries</h1><span class="sub">Every diary filled in on site, newest first</span></div>
+    <div class="panel">${all.length ? `<table class="t"><tr><th>Date</th><th>Ref</th><th>Filled in by</th><th>Weather</th><th class="num">On site</th><th>Work carried out</th><th>Status</th></tr>
+      ${all.map(r => { const d = r.data || {}; const tasks = (d.tasks || []).map(t => t && t.what).filter(Boolean);
+        return `<tr><td><a class="lnk" href="#/job/${jobId}/diaries/${encodeURIComponent(r.id)}">${short(r.date)}</a></td><td>${esc(r.ref || "—")}</td><td>${esc(r.by || "—")}</td>
+        <td>${esc(d.weather || "—")}</td><td class="num">${onSite(d)}</td>
+        <td>${esc((tasks[0] || "—").slice(0, 80))}${tasks.length > 1 ? `<span class="sub2">+ ${tasks.length - 1} more</span>` : ""}</td>
+        <td>${statusPill(r)}${(r.version || 1) > 1 ? ` <span class="pill">Amended</span>` : ""}</td></tr>`; }).join("")}</table>`
+      : emptyState("No site diaries yet", "Diaries filled in on site show here.")}</div>`);
+}
+async function diaryImgs(srcs){
+  const want = srcs.filter(s => typeof s === "string" && s.indexOf("sbimg:") === 0 && !PHOTO_URLS.has(s)).map(s => s.slice(6));
+  if(want.length){
+    const { data } = await sb.storage.from("job-photos").createSignedUrls(want, 3600);
+    (data || []).forEach(r => { if(r.signedUrl) PHOTO_URLS.set("sbimg:" + r.path, r.signedUrl); });
+  }
+  return s => !s ? "" : s.indexOf("sbimg:") === 0 ? (PHOTO_URLS.get(s) || "") : s;
+}
+async function diaryView(jobId, recId){
+  const job = jobById(jobId);
+  const r = list(jobId, "records").find(x => String(x.id) === String(recId));
+  const back = `<div class="crumbs"><a href="#/">Dashboard</a> › <a href="#/job/${jobId}">${esc(job.name)}</a> › <a href="#/job/${jobId}/diaries">Site diaries</a> › ${r ? short(r.date) : "Not found"}</div>`;
+  if(!r) return shell("dash", back + `<p class="empty">That diary can't be found.</p>`);
+  const d = r.data || {};
+  const photos = (d.photos || []).filter(x => x && x.src);
+  const sig = d.signature && d.signature.src ? d.signature.src : (typeof d.signature === "string" ? d.signature : "");
+  const url = await diaryImgs(photos.map(x => x.src).concat(sig ? [sig] : []));
+  const yn = v => v === true ? "Yes" : v === false ? "No" : "—";
+  const dur = v => { if(v === undefined || v === null || v === "") return ""; const h = typeof v === "number" ? v : (Number(v.h) || 0) + (Number(v.m) || 0) / 60; return h ? hm(Math.round(h * 60)) : ""; };
+  const names = v => Array.isArray(v) ? v.map(x => typeof x === "string" ? x : (x && (x.name || x.item)) || "").filter(Boolean).join(", ") : (v || "");
+  const panel = (title, body) => `<div class="panel"><h2>${title}</h2>${body}</div>`;
+  const items = (arr, fn, none) => (arr && arr.length) ? arr.map(x => `<div class="item">${fn(x)}</div>`).join("") : `<p class="fn">${none}</p>`;
+
+  const lab = (d.labourTable || []).filter(Boolean);
+  const labHtml = lab.length ? `<table class="t"><tr><th>Name</th><th>Trade</th><th>On site</th><th>Hours</th><th>Notes</th></tr>
+    ${lab.map(x => `<tr><td><b>${esc(x.name || "—")}</b></td><td>${esc(x.trade || "—")}</td>
+      <td>${x.onSite === true ? `<span class="pill ok">Yes</span>` : x.onSite === false ? `<span class="pill">No</span>` : "—"}</td>
+      <td>${x.onSite === true ? (x.normal === false ? esc((x.start || "?") + "–" + (x.finish || "?")) : "Normal hours") : "—"}</td>
+      <td>${esc([x.leave, x.leaveNote, x.reason].filter(Boolean).join(" · ") || "")}</td></tr>`).join("")}</table>` : `<p class="fn">Nobody listed.</p>`;
+  const pl = (d.plantTable || []).filter(Boolean);
+  const plHtml = pl.length ? `<table class="t"><tr><th>Machine</th><th>Fleet no.</th><th>Used today</th></tr>
+    ${pl.map(x => `<tr><td><b>${esc(x.item || "—")}</b></td><td>${esc(x.fleetNo || "—")}</td><td>${yn(x.inUse)}</td></tr>`).join("")}</table>` : `<p class="fn">No plant listed.</p>`;
+
+  return shell("dash", back + `<div class="dv">
+    <div class="title"><h1>Site diary — ${esc(parse(r.date).toLocaleDateString("en-GB", { weekday:"long", day:"numeric", month:"long", year:"numeric" }))}</h1>
+      <span class="sub">${esc([r.ref, job.name, r.by ? "filled in by " + r.by : "", r.submittedAt ? "signed off " + new Date(Number(r.submittedAt)).toLocaleString("en-GB", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" }) : "not signed off yet", (r.version || 1) > 1 ? "amended (version " + r.version + ")" : ""].filter(Boolean).join(" · "))}</span>
+      <span class="sp"></span><button class="btn ghost noprint" data-dprint>Print</button></div>
+    ${panel("Site conditions", `<div class="kv"><span>Weather</span><b>${esc(d.weather || "—")}</b><span>Ground</span><b>${esc(d.ground || "—")}</b></div>`)}
+    ${panel("Who was on site", labHtml)}
+    ${panel("Plant on site", plHtml)}
+    ${panel("Work carried out", items(d.tasks, t => `<b>${esc(t.what || "—")}</b><span class="sub2">${esc(names(t.who) || "")}</span>`, "No tasks recorded."))}
+    ${panel("Dayworks", d.dayworks === true ? items(d.dwList, w => `<b>${esc((w.ref ? w.ref + " — " : "") + (w.what || "Daywork"))}</b>
+        <div class="kv" style="margin-top:6px">${[["Instructed by", w.by], ["Labour", names(w.labour)], ["Plant", names(w.plant)], ["Time taken", dur(w.hours)],
+          ["Small plant", (w.smallPlant || []).map(x => x.item + (dur(x.hours) ? " (" + dur(x.hours) + ")" : "")).join(", ")], ["Materials", w.materials], ["Comments", w.comments]]
+          .filter(x => x[1]).map(x => `<span>${x[0]}</span><b>${esc(x[1])}</b>`).join("")}</div>`, "None.") : `<p class="fn">${d.dayworks === false ? "No dayworks today." : "—"}</p>`)}
+    ${panel("Excavations left open", d.excavationsOpen === true ? items(d.excavationList, x => `<b>${esc(x.ref || "Excavation")}</b>
+        <span class="sub2">${esc([x.location, x.depth !== undefined && x.depth !== "" ? x.depth + " m deep" : "", x.support, x.secured === true ? "Secured for the night" : x.secured === false ? "NOT secured" : ""].filter(Boolean).join(" · "))}</span>`, "None listed.")
+      : `<p class="fn">${d.excavationsOpen === false ? "None left open." : "—"}</p>`)}
+    ${panel("Visitors", items(d.visitors, v => `<b>${esc(v.name || "—")}</b><span class="sub2">${esc([v.org, v.inducted === true ? "Inducted" : v.inducted === false ? "Not inducted" : ""].filter(Boolean).join(" · "))}</span>`, "No visitors."))}
+    ${panel("Delays", d.delays === true ? items(d.delayList, x => `<b>${esc([x.cause, dur(x.time)].filter(Boolean).join(" — "))}</b><span class="sub2">${esc([x.detail, x.affected].filter(Boolean).join(" · "))}</span>`, "None listed.")
+      : `<p class="fn">${d.delays === false ? "No delays." : "—"}</p>`)}
+    ${panel("Health and safety", `<div class="kv"><span>Observations / near misses</span><b>${yn(d.hsObs)}</b>${d.hsObs === true ? `<span></span><b style="font-weight:400">${esc(d.hsDetail || "")}</b>` : ""}
+      <span>Accident or incident</span><b>${yn(d.accident)}</b>${d.accident === true ? `<span></span><b style="font-weight:400;color:#B3261E">${esc(d.accidentDetail || "")}</b>` : ""}</div>`)}
+    ${photos.length ? panel("Photographs", `<div class="ph">${photos.map(x => url(x.src) ? `<img src="${esc(url(x.src))}" alt="Site photograph">` : "").join("")}</div>`) : ""}
+    ${panel("Sign off", `${d.notes ? `<p>${esc(d.notes)}</p>` : ""}<div class="kv"><span>Signed by</span><b>${esc(r.by || "—")}</b></div>
+      ${sig && url(sig) ? `<p style="margin:10px 0 0"><img class="sig" src="${esc(url(sig))}" alt="Signature"></p>` : ""}`)}
+  </div>`);
 }
 
 /* ------------------------------------------------- progress photos */
@@ -3766,6 +3853,9 @@ async function route(){
           else if(REG[sec]){ html = registerView(id, sec); bind = () => bindRegister(id, sec); }
           else if(sec === "delays"){ html = delaysView(id); }
           else if(sec === "photos"){ html = await progressView(id, h[3] || ""); bind = () => bindProgress(id); }
+          else if(sec === "diaries"){ html = h[3] ? await diaryView(id, decodeURIComponent(h[3])) : diariesView(id);
+            bind = () => { const pr = $("[data-dprint]"); if(pr) pr.onclick = () => window.print();
+              document.querySelectorAll(".dv .ph img").forEach(im => im.onclick = () => window.open(im.src, "_blank")); }; }
           else if(sec === "timesheets"){ html = timesheetsView(id); bind = bindTimesheets; }
           else if(sec === "hs"){
             const sub = h[3] || "";
