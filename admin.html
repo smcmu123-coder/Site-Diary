@@ -796,7 +796,7 @@ async function viewNotify(){
       ${fixed.map(f => `<tr><td><b>${esc(f[0])}</b></td><td>${esc(f[1])}</td><td>${esc(f[2])}</td></tr>`).join("")}</table>
       <p class="fn">Each person turns notifications on once on their own phone (SiteHUB asks them on the home screen). On iPhones SiteHUB has to be on the home screen first.</p></div>
     <div class="panel"><h2>Scheduled</h2>
-      <p class="fn" style="margin-top:0;color:var(--amber)">Scheduled notifications are set up but not being sent yet — the timer that sends them at the set time still needs switching on.</p>
+      <p class="fn" style="margin-top:0">Checked every 5 minutes (UK time), so each one goes out within 5 minutes of its time — to everyone in those roles who's on a live job.</p>
       ${RULES.error ? `<p class="empty">${esc(RULES.error)}</p>` : RULES.items.length
         ? `<table class="t"><tr><th>Notification</th><th>Who gets it</th><th>When</th><th></th><th></th></tr>
           ${RULES.items.map(r => `<tr><td><b>${esc(r.title)}</b><span class="sub2">${esc(r.body || "")}</span></td>

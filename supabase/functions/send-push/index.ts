@@ -10,6 +10,8 @@
 //       today, the project and site managers on the job are told
 //   { type:"diary", job_id, job_name, record_id }
 //       a site diary has been submitted — to the contracts managers and QSs
+//   { type:"tick", secret }
+//       every 5 minutes from the database timer — sends scheduled notifications that are due
 //   { type:"rule-test", rule_id }
 //       a scheduled notification from the console, sent to the person testing it
 // Nothing is sent twice (push_sent).
@@ -172,6 +174,31 @@ Deno.serve(async (req) => {
         body: `${job} — ${day}${r.by ? ", by " + r.by : ""}${(r.version || 1) > 1 ? " (amended)" : ""}.`,
         tag: "diary-" + b.job_id + "-" + (r.date || ""), url: "./",
       }));
+    }
+
+    // every 5 minutes from the database timer: send any scheduled notification that's due
+    if (b.type === "tick") {
+      const { data: secret } = await admin.rpc("push_cron_secret");
+      if (!secret || b.secret !== secret) return reply({ error: "Not allowed" }, 403);
+      const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit",
+        day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hour12: false }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+      const today = `${parts.year}-${parts.month}-${parts.day}`;
+      const nowMins = (Number(parts.hour) % 24) * 60 + Number(parts.minute);
+      const dow = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(parts.weekday) + 1;
+      const { data: rules } = await admin.from("push_rules").select("*").eq("active", true);
+      const done: unknown[] = [];
+      for (const r of rules ?? []) {
+        const [h, m] = String(r.at_time).split(":").map(Number);
+        const at = h * 60 + m;
+        // due within the last 30 minutes, on one of its days, and not already sent today
+        if (!(r.days || []).includes(dow) || nowMins < at || nowMins > at + 30 || r.last_run_date === today) continue;
+        await admin.from("push_rules").update({ last_run_date: today }).eq("id", r.id);
+        const { data: to } = await admin.rpc("push_rule_targets", { p_rule: r.id });
+        const res = await deliver((to ?? []) as { user_id: string; name: string }[], {
+          title: r.title, body: r.body || "", tag: "rule-" + r.id, url: "./" });
+        done.push({ rule: r.title, ...res });
+      }
+      return reply({ ok: true, at: today + " " + parts.hour + ":" + parts.minute, sent: done });
     }
 
     if (b.type === "rule-test") {
