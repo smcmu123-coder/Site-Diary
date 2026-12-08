@@ -2726,8 +2726,23 @@ function workerForm(w){
     const err = t => { const e = d.querySelector(".err"); e.textContent = t; e.hidden = !t; };
     d.querySelector("[data-no]").onclick = close;
     const rm = d.querySelector("[data-wrm]");
-    if(rm) rm.onclick = () => { close(); confirmBox("Remove " + w.name + "?", "They come off the staff list. Jobs keep every record of them, including any current allocation until they're taken off.", "Remove",
-      async () => { const { error } = await sb.from("workers").update({ archived:true }).eq("id", w.id); if(error) return toast(words(error)); toast("Removed"); route(); }); };
+    if(rm) rm.onclick = () => { close(); confirmBox("Remove " + w.name + "?", "They come off the staff list and off any job they're on from today, so they stop showing on diaries and briefings. Every record of them is kept.", "Remove",
+      async () => {
+        const { error } = await sb.from("workers").update({ archived:true }).eq("id", w.id); if(error) return toast(words(error));
+        /* end their place on any job's labour list: last day was yesterday; a future start is cancelled */
+        try{
+          await loadAllocations();
+          const t = today(), y = new Date(t + "T12:00"); y.setDate(y.getDate() - 1);
+          const yday = iso(y);
+          for(const e of (ALLOC.by[w.id] || [])){
+            if(e.x.offDate && e.x.offDate < t) continue;
+            await loadItems(e.jobId);
+            if((e.x.onDate || "") >= t) await deleteItem(e.jobId, "labour", e.x.id);
+            else await saveItem(e.jobId, "labour", Object.assign({}, e.x, { offDate:yday }));
+          }
+          await loadAllocations();
+        }catch(x){ toast("Removed — but couldn't take them off their job: " + words(x)); route(); return; }
+        toast("Removed"); route(); }); };
     d.querySelector("[data-yes]").onclick = async () => {
       const row = {}; d.querySelectorAll("[data-k]").forEach(el => row[el.dataset.k] = el.value.trim() || null);
       if(!row.name) return err("Add their name.");
