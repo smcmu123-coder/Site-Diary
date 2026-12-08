@@ -766,6 +766,13 @@ function shell(active, inner){
 }
 
 /* ------------------------------------------------------------ dashboard */
+/* open plant defects on a job — reported on the plant inspections, open until fixed */
+function openDefectsOf(jobId){
+  const plant = list(jobId, "plant");
+  return list(jobId, "defects").filter(d => d && d.status === "open")
+    .map(d => ({ d, m:plant.find(p => String(p.id) === String(d.plantId)) || null }))
+    .sort((a, b) => (a.d.reportedAt || 0) - (b.d.reportedAt || 0));
+}
 async function viewDashboard(){
   await loadJobs();
   const live = S.jobs.filter(j => j.status !== "archived");
@@ -787,7 +794,9 @@ async function viewDashboard(){
       prog = { pct:Math.round(gone / total * 100), week:Math.max(1, Math.ceil((gone + 1) / 7)), weeks:Math.max(1, Math.ceil(total / 7)), left:Math.max(0, daysBetween(t, end)), over:t > end };
     }
     const hs = hsOverdueCount(id);
+    const defects = openDefectsOf(id).length;
     const flags = [];
+    if(defects) flags.push(plural(defects, "plant defect") + " open");
     if(exams) flags.push(plural(exams, "exam") + " overdue");
     if(hs) flags.push(plural(hs, "form") + " overdue");
     if(prog && prog.over) flags.push("Past completion date");
@@ -796,11 +805,11 @@ async function viewDashboard(){
       due, late, booked:dels.filter(d => !["complete","cancelled"].includes(deliveryState(d).key)).length,
       hrs:round2(timesheet(id, ws).people.reduce((n, p) => n + p.total, 0)),
       lostMins:lost.reduce((n, x) => n + x.mins, 0), lostWeekMins:lostWeek.reduce((n, x) => n + x.mins, 0), dayMins:normalDayMins(id),
-      hs, exams, cur, unsigned, prog, flags };
+      hs, exams, defects, cur, unsigned, prog, flags };
   };
   const S2 = live.map(j => ({ j, s:sum(j) }));
   const tot = S2.reduce((a, { s }) => ({ ops:a.ops + s.ops, plant:a.plant + s.plant, hireN:a.hireN + s.hireN, hireW:a.hireW + s.hireW,
-    exams:a.exams + s.exams, hs:a.hs + s.hs, due:a.due + s.due + s.late }), { ops:0, plant:0, hireN:0, hireW:0, exams:0, hs:0, due:0 });
+    exams:a.exams + s.exams, hs:a.hs + s.hs, due:a.due + s.due + s.late, defects:a.defects + s.defects }), { ops:0, plant:0, hireN:0, hireW:0, exams:0, hs:0, due:0, defects:0 });
   const cell = (label, value, sub, warn) => `<div class="jk${warn ? " warn" : ""}"><span>${label}</span><b>${value}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
   const days = m => !m ? "None" : m >= 540 ? round2(m / 540) + " days" : hm(m);
   const card = ({ j, s }) => {
@@ -828,7 +837,7 @@ async function viewDashboard(){
   return shell("dash", `
     <div class="title"><h1>Jobs</h1><span class="sub">${plural(live.length, "live job")}</span><span class="sp"></span>
       ${S.jobs.some(j => j.status === "archived") ? `<a class="lnk" href="#/archived">Archived jobs</a>` : ""}<span class="today">${dateNow}</span></div>
-    ${live.length ? `<div class="kpis">${kpi("Live jobs", live.length)}${kpi("Ops on site", tot.ops)}${kpi("Machines on site", tot.plant)}${kpi("Exams overdue", tot.exams, true)}${kpi("Overdue forms", tot.hs, true)}</div>` : ""}
+    ${live.length ? `<div class="kpis">${kpi("Live jobs", live.length)}${kpi("Ops on site", tot.ops)}${kpi("Machines on site", tot.plant)}${kpi("Plant defects", tot.defects, true)}${kpi("Exams overdue", tot.exams, true)}${kpi("Overdue forms", tot.hs, true)}</div>` : ""}
     <div class="jobcards">
       ${S2.map(card).join("")}
       ${can("jobs", "create") ? `<button class="jt new" data-newjob><span class="plus">+</span><span class="n">Create new job</span></button>` : ""}
@@ -979,6 +988,10 @@ async function viewJob(jobId){
   [["plant","Plant"],["lifting","Lifting"]].forEach(([k]) => list(jobId, k).filter(onSite).forEach(x => { const e = examState(x);
     if(e && e.cls !== "ok") attn.push({ cls:e.cls, sort:x.examDate, href:k, tag:e.cls === "red" ? "Exam overdue" : "Exam due",
       what:`<b>${esc(x.item)}</b>${x.fleetNo || x.idNo ? " · " + esc(x.fleetNo || x.idNo) : ""}`, when:nice(x.examDate) }); }));
+  openDefectsOf(jobId).forEach(({ d, m }) => attn.push({ cls:"red", sort:"0" + String(d.date || ""), href:"plant",
+    tag:d.unsafe ? "Defect · not fit for use" : "Plant defect",
+    what:`<b>${esc((m && m.item) || "Machine")}</b>${m && m.fleetNo ? " · " + esc(m.fleetNo) : ""} — ${esc(d.description || d.item || "Defect")}${d.reportedBy ? ` <span class="sub2" style="display:inline">reported by ${esc(d.reportedBy)}</span>` : ""}`,
+    when:d.date ? nice(d.date) : "" }));
   attn.sort((a, b) => (a.cls === b.cls ? 0 : a.cls === "red" ? -1 : 1) || String(a.sort).localeCompare(String(b.sort)));
   return shell("dash", `
     <div class="crumbs"><a href="#/">Dashboard</a> › ${esc(job.name)}</div>
@@ -996,7 +1009,7 @@ async function viewJob(jobId){
     <div class="attn panel"><h2>Needs attention</h2>${attn.length
       ? `<ul>${attn.map(a => `<li class="${a.cls}">${TI.alert}<span class="tag">${a.tag}</span><span class="what">${a.what}</span><span class="when">${a.when}</span>
           <a class="lnk" href="#/job/${jobId}/${a.href}">Open</a></li>`).join("")}</ul>`
-      : `<div class="clear">${TI.ok}Nothing overdue — plant examinations are all in hand.</div>`}</div>`);
+      : `<div class="clear">${TI.ok}Nothing to look at — no open plant defects and examinations are all in hand.</div>`}</div>`);
 }
 
 /* ------------------------------------------------- progress photos */
