@@ -4645,6 +4645,11 @@ function raiseDefects(rec){
 }
 function defectsReconcile(){
   let changed = false;
+  /* an older phone may hold its own copy of a defect under another id: keep one */
+  const all = DB.defects || [];
+  const kept = all.filter(d => !d.checkId || !d.key || d.id === "df_" + d.checkId + "_" + d.key
+    || !all.some(x => x.id === "df_" + d.checkId + "_" + d.key));
+  if(kept.length !== all.length){ DB.defects = kept; changed = true; }
   (DB.records || []).filter(r => r.form === "plantcheck" && r.status === "submitted")
     .sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.submittedAt || 0) - (b.submittedAt || 0))
     .forEach(r => { if(raiseDefects(r)) changed = true; });
