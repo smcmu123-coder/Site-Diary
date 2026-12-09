@@ -850,12 +850,29 @@ function ruleForm(r){
 function bindNotify(){
   const add = $("[data-radd]"); if(add) add.onclick = () => ruleForm(null);
   document.querySelectorAll("[data-redit]").forEach(b => b.onclick = () => ruleForm((RULES.items || []).find(r => r.id === b.dataset.redit)));
+  /* a test goes to whoever's picked — the console login is often not the one on your phone */
   document.querySelectorAll("[data-rtest]").forEach(b => b.onclick = async () => {
-    b.disabled = true;
-    const { data, error } = await sb.functions.invoke("send-push", { body:{ type:"rule-test", rule_id:b.dataset.rtest } });
-    b.disabled = false;
-    if(error || (data && data.error)) return toast("Couldn't send: " + ((data && data.error) || words(error)));
-    toast(data && data.people ? "Sent to your phone" : "Not sent — turn notifications on in the SiteHUB app on your phone first");
+    const rule = (RULES.items || []).find(r => r.id === b.dataset.rtest);
+    const { data:ppl, error:pe } = await sb.rpc("push_people_with_phones");
+    if(pe) return toast("Couldn't check who has notifications on: " + words(pe));
+    if(!(ppl || []).length) return toast("Nobody has turned notifications on yet — they do it on the SiteHUB app's home screen.");
+    const meId = S.me && (S.me.id || S.me.user_id);
+    modal(`<h3>Send a test</h3>
+      <p class="fn" style="margin-top:0">Sends “${esc(rule ? rule.title : "this notification")}” now to one phone. Only people who've turned notifications on in the SiteHUB app are listed.</p>
+      <div class="f"><label>Send it to</label><select class="in" data-to>${ppl.map(x => `<option value="${x.user_id}" ${x.user_id === meId ? "selected" : ""}>${esc(x.name || "—")}${x.role_name ? " · " + esc(x.role_name) : ""}${x.phones > 1 ? " (" + x.phones + " devices)" : ""}</option>`).join("")}</select></div>
+      <p class="err" hidden></p>
+      <div class="acts"><button class="btn ghost" data-no>Cancel</button> <button class="btn" data-yes>Send test</button></div>`, (d, close) => {
+      d.querySelector("[data-no]").onclick = close;
+      d.querySelector("[data-yes]").onclick = async () => {
+        const yes = d.querySelector("[data-yes]"); yes.disabled = true; yes.textContent = "Sending…";
+        const to = d.querySelector("[data-to]").value;
+        const { data, error } = await sb.functions.invoke("send-push", { body:{ type:"rule-test", rule_id:b.dataset.rtest, to_user:to } });
+        yes.disabled = false; yes.textContent = "Send test";
+        if(error || (data && data.error)){ const e = d.querySelector(".err"); e.textContent = "Couldn't send: " + ((data && data.error) || words(error)); e.hidden = false; return; }
+        close();
+        toast(data && data.people ? "Test sent — it should arrive in a few seconds" : "Not delivered — that phone may need SiteHUB opening once to refresh its notifications");
+      };
+    });
   });
 }
 

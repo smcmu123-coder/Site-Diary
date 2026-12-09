@@ -50,3 +50,18 @@ begin
 end $f$;
 revoke all on function public.push_diary_targets(uuid) from public, anon;
 grant execute on function public.push_diary_targets(uuid) to authenticated;
+
+-- who in the company has notifications switched on (console "Send a test"), contracts managers and above
+create or replace function public.push_people_with_phones()
+ returns table(user_id uuid, name text, role_name text, phones int) language plpgsql stable security definer set search_path to ''
+as $f$
+begin
+  if not exists (select 1 from public.profiles p left join public.roles r on r.id = p.role_id where p.id = auth.uid() and coalesce(r.rank, 0) >= 70) then
+    raise exception 'Not allowed' using errcode = '42501';
+  end if;
+  return query select p.id, p.full_name, r.name, count(s.endpoint)::int from public.profiles p
+    join public.push_subscriptions s on s.user_id = p.id left join public.roles r on r.id = p.role_id
+   where p.company_id = private.my_company_id() and p.active group by p.id, p.full_name, r.name order by p.full_name;
+end $f$;
+revoke all on function public.push_people_with_phones() from public, anon;
+grant execute on function public.push_people_with_phones() to authenticated;

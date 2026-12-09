@@ -12,8 +12,9 @@
 //       a site diary has been submitted — to the contracts managers and QSs
 //   { type:"tick", secret }
 //       every 5 minutes from the database timer — sends scheduled notifications that are due
-//   { type:"rule-test", rule_id }
-//       a scheduled notification from the console, sent to the person testing it
+//   { type:"rule-test", rule_id, to_user? }
+//       a scheduled notification from the console, sent as a test to the person
+//       testing it, or to someone they pick who has notifications on
 // Nothing is sent twice (push_sent).
 // Replies { targets, sent, people, without:[names with no phone set up] }.
 
@@ -206,7 +207,16 @@ Deno.serve(async (req) => {
       if (re || !rule) return reply({ error: "That notification can't be found" }, 404);
       const { data: me } = await asUser.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
       if (!me?.user) return reply({ error: "Sign in first" }, 401);
-      return reply(await deliver([{ user_id: me.user.id, name: "You" }], {
+      // to someone else with notifications on (they must be in the caller's own list)
+      let to = { user_id: me.user.id, name: "You" };
+      if (b.to_user && b.to_user !== me.user.id) {
+        const { data: ppl, error: pe } = await asUser.rpc("push_people_with_phones");
+        if (pe) return reply({ error: pe.message }, 403);
+        const hit = (ppl ?? []).find((x: any) => x.user_id === b.to_user);
+        if (!hit) return reply({ error: "That person hasn't turned notifications on" }, 400);
+        to = { user_id: hit.user_id, name: hit.name };
+      }
+      return reply(await deliver([to], {
         title: rule.title, body: rule.body || "", tag: "rule-test", url: "./" }));
     }
 
