@@ -1243,7 +1243,7 @@ async function progressView(jobId, day){
       : [...days].map(([d, xs]) => `<h2 class="pday">${esc(dayName(d))} · ${plural(xs.length, "photo")}</h2>
         <div class="pgrid">${xs.map(x => `<button type="button" class="pcell" data-popen="${esc(String(x.id))}"><span class="ptick" aria-hidden="true"></span>
           ${x.bare ? `<span class="pstage">` : ""}<img src="${esc(url(x))}" alt="Progress photo${x.by ? " by " + esc(x.by) : ""}" loading="lazy">${x.bare ? photoStamp(x) + "</span>" : ""}
-          <span class="pby">${esc(x.by || "")}</span></button>`).join("")}</div>`).join("")}`);
+          ${x.caption ? `<span class="pby" style="color:#17201b;font-weight:600">${esc(x.caption)}</span>` : ""}<span class="pby">${esc(x.by || "")}</span></button>`).join("")}</div>`).join("")}`);
 }
 function bindProgress(jobId){
   /* admin: pick several photos, then delete them in one go */
@@ -1278,7 +1278,7 @@ function bindProgress(jobId){
     const src = b.querySelector("img").src, admin = roleKey() === "admin";
     modal(`<div class="pview">
         <div class="pvimg">${x.bare ? `<span class="pstage"><img src="${esc(src)}" alt="Progress photo">${photoStamp(x)}</span>` : `<img src="${esc(src)}" alt="Progress photo">`}</div>
-        <div class="pvbar"><span>${esc([x.by, x.takenAt ? stampText(x.takenAt) : ""].filter(Boolean).join(" · "))}</span><span class="sp"></span>
+        <div class="pvbar"><span>${esc([x.caption, x.by, x.takenAt ? stampText(x.takenAt) : ""].filter(Boolean).join(" · "))}</span><span class="sp"></span>
           ${x.bare ? `<button type="button" class="btn line" data-phold>Hold to hide the time and logo</button>` : ""}
           ${admin ? `<button type="button" class="btn danger" data-pdel>Delete</button>` : ""}
           <button type="button" class="btn ghost" data-no>Close</button></div></div>`, (d, close) => {
