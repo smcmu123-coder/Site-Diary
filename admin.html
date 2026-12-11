@@ -1184,6 +1184,8 @@ async function diaryView(jobId, recId){
     ${panel("Who was on site", labHtml)}
     ${panel("Plant on site", plHtml)}
     ${panel("Work carried out", items(d.tasks, t => `<b>${esc(t.what || "—")}</b><span class="sub2">${esc(names(t.who) || "")}</span>`, "No tasks recorded."))}
+    ${panel("Subcontractors", d.subbies === true ? items(d.subbieList, x => `<b>${esc(x.what || "—")}</b><span class="sub2">${x.ops ? esc(String(x.ops)) + " operative" + (Number(x.ops) === 1 ? "" : "s") : ""}</span>`, "None listed.")
+      : `<p class="fn">${d.subbies === false ? "No subcontractors on site." : "—"}</p>`)}
     ${panel("Dayworks", d.dayworks === true ? items(d.dwList, w => `<b>${esc((w.ref ? w.ref + " — " : "") + (w.what || "Daywork"))}</b>
         <div class="kv" style="margin-top:6px">${[["Instructed by", w.by], ["Labour", names(w.labour)], ["Plant", names(w.plant)], ["Time taken", dur(w.hours)],
           ["Small plant", (w.smallPlant || []).map(x => x.item + (dur(x.hours) ? " (" + dur(x.hours) + ")" : "")).join(", ")], ["Materials", w.materials], ["Comments", w.comments]]
