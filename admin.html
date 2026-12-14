@@ -544,11 +544,14 @@ const isAdmin = () => !!can("company_settings", "view");
 /* who gets what in the console:
    Admin — everything · Contracts Manager — everything except the Admin page
    Director, QS — as a contracts manager · Hire Controller — live hire only
-   Project / Site Manager and operatives — the app, not the console */
+   Project Manager — their own jobs only, with a contracts manager's say on them
+   Site Manager and operatives — the app, not the console */
 const roleKey = () => ((S.me || {}).role || {}).key || "";
 const myRank = () => Number(((S.me || {}).role || {}).rank) || 0;
 const isViewOnly = () => false;      /* nobody is look-only now: Director and QS work as a contracts manager */
-const consoleOK = () => isAdmin() || ["contracts_manager", "director", "qs", "director_qs", "hire_controller"].includes(roleKey());
+const consoleOK = () => isAdmin() || ["contracts_manager", "director", "qs", "director_qs", "hire_controller", "project_manager"].includes(roleKey());
+/* a project manager sees the jobs they're on, not the company-wide pages */
+const isJobOnly = () => !isAdmin() && roleKey() === "project_manager";
 /* only Admins hand out, change or remove Admins and Directors / QS */
 const rolesICanGive = () => isAdmin() ? S.roles : S.roles.filter(r => (Number(r.rank) || 0) <= myRank());
 const canHandle = p => isAdmin() || (Number(p.rank) || 0) <= myRank();
@@ -757,8 +760,8 @@ function shell(active, inner){
       <div class="brand"><img src="logo.png" alt="Cheltenham Green Civils"></div>
       <nav>${isHireOnly() ? `<a href="#/" class="on">${TI.hire}Live hire</a>` : `
         <a href="#/" class="${active === "dash" ? "on" : ""}">${ICON.dash}Dashboard</a>
-        <a href="#/plant" class="${active === "fleet" ? "on" : ""}">${TI.plant}Plant</a>
-        <a href="#/staff" class="${active === "staff" ? "on" : ""}">${ICON.staff}People</a>
+        ${isJobOnly() ? "" : `<a href="#/plant" class="${active === "fleet" ? "on" : ""}">${TI.plant}Plant</a>
+        <a href="#/staff" class="${active === "staff" ? "on" : ""}">${ICON.staff}People</a>`}
         <a href="#/hs" class="${active === "hs" ? "on" : ""}">${TI.hs}Health &amp; safety</a>
         ${myRank() >= 70 || isAdmin() ? `<a href="#/notify" class="${active === "notify" ? "on" : ""}">${SVG('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>')}Notifications</a>` : ""}
         ${isAdmin() ? `<a href="#/admin" class="${active === "admin" ? "on" : ""}">${ICON.admin}Admin</a>` : ""}`}
@@ -3854,6 +3857,7 @@ async function route(){
   try{
     let html, bind = () => {};
     if(isHireOnly()){ html = await viewHireAll(); bind = bindHire; }
+    else if(isJobOnly() && (h[0] === "plant" || h[0] === "staff")){ location.hash = "#/"; return done(); }
     else if(h[0] === "plant"){ html = await viewFleet(); bind = bindFleet; }
     else if(h[0] === "staff"){ html = await viewStaff(); bind = bindStaff; }
     else if(h[0] === "notify" && (myRank() >= 70 || isAdmin())){ html = await viewNotify(); bind = bindNotify; }
