@@ -1,0 +1,8 @@
+{"job":"Test Job",
+ "records":[{"id":"rec_1","form":"diary","date":"2026-12-14","job":"Test Job","status":"submitted","ref":"SD-001","by":"Sam","submittedAt":1797300000000,"data":{"weather":"Dry","subbies":true,"subbieList":[{"name":"ABC Kerbs","ops":3,"what":"Kerbing"}],"signature":{"src":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="}}}],
+ "plant":[{"id":"pl_1","job":"Test Job","item":"8t excavator","fleetNo":"EX1","type":"Excavator","owner":"Owned","onDate":"2026-12-01","offDate":""}],
+ "labour":[{"id":"lb_1","job":"Test Job","name":"Joe Bloggs","trade":"Groundworker","phone":"07700900000","onDate":"2026-12-01","offDate":""}],
+ "defects":[{"id":"df_x","plantId":"pl_1","job":"Test Job","key":"row1","item":"Defect 1","description":"Leak","status":"open","date":"2026-12-14","reportedAt":1797300000000,"photos":[]}],
+ "vos":[{"id":"vo_1","job":"Test Job","ref":"DW-001","date":"2026-12-14","status":"draft","data":{"hours":{"h":"","m":""}}}],
+ "deliveries":[{"id":"dl_1","job":"Test Job","what":"Type 1","date":"2026-12-15","status":"booked"}]
+}

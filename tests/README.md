@@ -1,0 +1,12 @@
+# SiteHUB browser tests
+
+Headless checks run against the app in demo mode (no sign-in, no cloud), with seeded records.
+
+    pip install playwright && playwright install chromium
+    python3 -m http.server 8765        # from the repo root, in another terminal
+    python3 tests/nav.py               # Back / phone-back history
+    python3 tests/sign.py              # sign-off: saved once, shown as signed, survives refresh
+    python3 tests/defects.py           # plant-check defect raised → shown → fixed → history
+    python3 tests/sweep.py             # every screen and every link on it, phone and desktop
+
+Each prints PASS / FAIL per check. Run from the repo root.
