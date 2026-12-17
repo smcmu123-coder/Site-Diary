@@ -101,7 +101,16 @@ async def main():
         check("sends nothing back, least of all a deletion", not [x for x in sends if x[2]] and (bool(CURSOR) or not sends), f"{len(sends)} sent")
         await pg.evaluate("window.__offline=true"); await pg.wait_for_timeout(20); await pg.evaluate("syncPull(true)"); await pg.evaluate("render()")
         check("says so when it can't update", "couldn't update" in await head(pg), (await head(pg)).split("\n")[-1])
-        await pg.screenshot(path="/tmp/dash.png")
+        # the same on everyone's Today page
+        upd=lambda: pg.locator("#app .hm .upd").inner_text()
+        for role,who in (("contracts_manager","contracts manager in a job"),("project_manager","project manager"),("site_manager","site manager"),("operative","operative")):
+            await pg.evaluate("r=>{ window.__offline=false; sitehubAuth.user.role=r; sitehubAuth.user.rank=r==='operative'?10:50; dashInJob=true; DB.cloud.lastPull=Date.now()-9*864e5; cloudBusySince=0; go('home',undefined,'reset'); }",role)
+            a=await upd(); await pg.evaluate("()=>{ window.__q=syncPull(true); }"); m=await upd(); await pg.evaluate("__q"); z=await upd()
+            check(f"Today shows it: {who}", a==f"Updated {oldday} "+a[-5:] and "updating" in m and z.startswith("Updated "+today.strftime("%d/%m/%Y")) and "·" not in z, f"{a} → {m} → {z}")
+            check(f"   on the right page: {who}", await pg.evaluate("isOperativeMode()")==(role=="operative"))
+            await pg.screenshot(path=f"/tmp/{role}.png")
+        await pg.evaluate("window.__offline=true"); await pg.wait_for_timeout(20); await pg.evaluate("syncPull(true)")
+        check("Today says so when it can't update", "couldn't update" in await upd(), await upd())
         check("no errors", not pg.errs, pg.errs[:3] or "")
         await b.close(); print("FAILED" if fails else "ALL PASS")
 asyncio.run(main())
