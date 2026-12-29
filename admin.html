@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SiteHUB Admin</title>
 <link rel="icon" href="logo.png">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="supabase.js"></script>
 <style>
 /* Cheltenham Green Civils brand (Brand & Forms Style Guide v2):
    one brand colour — CGC Green — plus neutrals; entered data in Value Blue;
@@ -695,12 +695,16 @@ function timesheet(jobId, ws){
     });
   });
   list(jobId, "tsHours").filter(e => days.includes(e.date)).forEach(e => {
-    if(people[e.key] && people[e.key].days[e.date]) return;
+    const had = people[e.key] && people[e.key].days[e.date];
+    if(had && (!e.fix || had.leave)) return;
+    if(had) people[e.key].total -= had.hours || 0;      /* a correction: the signed diary stays as it was */
+    if(e.fix && e.onSite === false){ if(had) people[e.key].days[e.date] = { hours:0, manual:true, corrected:true, note:"Not on site — corrected by " + (e.by || "a manager") }; return; }
     if(!people[e.key]) people[e.key] = { name:e.name, trade:e.trade, days:{}, total:0 };
     const a = toMins(e.start), b = toMins(e.finish);
     let m = (a == null || b == null) ? 0 : (b - a + (b < a ? 1440 : 0)) - (Number(e.breakMins) || 0);
     const h = m > 0 ? round2(m/60) : 0;
-    people[e.key].days[e.date] = { hours:h, manual:true }; people[e.key].total += h;
+    people[e.key].days[e.date] = { hours:h, manual:true, corrected:!!e.fix, note:e.fix ? "Corrected by " + (e.by || "a manager") + (e.was ? ", diary says " + e.was : "") + (e.reason ? " — " + e.reason : "") : "" };
+    people[e.key].total += h;
   });
   return { days, people:Object.values(people).filter(p => p.total > 0 || Object.keys(p.days).length)
     .sort((a, b) => String(a.name).localeCompare(String(b.name))) };
@@ -1651,9 +1655,9 @@ function timesheetsView(jobId){
       <div class="stat" style="padding:8px 14px"><span>Total</span><b style="font-size:18px">${total} hrs</b></div></div>
     <div class="panel">${ts.people.length ? `<table class="t"><tr><th>Name</th>${ts.days.map((d, i) => `<th class="num">${WEEKDAYS[i]} ${parse(d).getDate()}</th>`).join("")}<th class="num">Total</th></tr>
       ${ts.people.map(p => `<tr><td><b>${esc(p.name)}</b><span class="sub2">${esc(p.trade || "")}</span></td>
-        ${ts.days.map(d => { const x = p.days[d]; return `<td class="num">${!x ? "" : x.leave ? `<span class="pill">${esc(x.leave)}</span>` : x.hours + (x.manual ? "*" : "")}</td>`; }).join("")}
+        ${ts.days.map(d => { const x = p.days[d]; return `<td class="num">${!x ? "" : x.leave ? `<span class="pill">${esc(x.leave)}</span>` : x.corrected ? `<span title="${esc(x.note)}">${x.hours}†</span>` : x.hours + (x.manual ? "*" : "")}</td>`; }).join("")}
         <td class="num"><b>${round2(p.total)}</b></td></tr>`).join("")}</table>
-      <p class="fn">* added on the timesheet rather than a diary</p>`
+      <p class="fn">* added on the timesheet rather than a diary &nbsp; † corrected on the timesheet; the signed diary stays as it was (point at the hours to see who and why)</p>`
       : emptyState("No hours for this week yet", "Hours come from the submitted site diaries and the timesheet in the app.")}</div>`);
 }
 function bindTimesheets(){
@@ -3847,6 +3851,8 @@ async function viewAdmin(){
 let routing = 0;
 let fresh = true;      /* moving page fetches the latest; redrawing after a save doesn't need to */
 async function route(){
+  /* the console is for the office: typing an address doesn't open it for anyone else */
+  if(!S.me || !consoleOK()) return;
   document.body.classList.remove("psel");
   const my = ++routing;
   const wasFresh = fresh; fresh = false;

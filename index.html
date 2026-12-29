@@ -1889,7 +1889,9 @@ html{ overscroll-behavior-y:none }
      siteHUB sign-in (Supabase). Sits in front of the app: nothing below
      loads until someone has signed in with an invited account.
      =================================================================== -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- the database library, kept with the app (supabase-js 2.121.0) so it can't change
+     underneath us and is there with no signal -->
+<script src="supabase.js"></script>
 <style>
 /* the app opens straight onto its front page — no loading screen */
 #splash{display:none!important}
@@ -2488,6 +2490,9 @@ html{ overscroll-behavior-y:none }
   }
 
   async function signOut(){
+    /* send anything still waiting while we're still signed in as the person who did it */
+    try{ if(typeof syncPush === "function" && navigator.onLine !== false)
+      await Promise.race([syncPush(true), new Promise(r => setTimeout(r, 6000))]); }catch(e){}
     try{ if(client) await client.auth.signOut(); }catch(e){}
     clearCache();
     location.reload();
@@ -2524,7 +2529,7 @@ function viewAllowed(name){ return !FEATURE_VIEWS[name] || featureOn(FEATURE_VIE
 /* Bumped whenever the file is rebuilt, so it is possible to tell at a glance
    on the settings screen whether a device is running the latest copy or a
    cached one. */
-const APP_BUILD = "2026-12-17-updated-everywhere";
+const APP_BUILD = "2026-12-29-audit-fixes";
 
 const LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAggAAADzCAMAAADU6B6iAAAAP1BMVEUSZRgeWSwfXC4eWSwAWVkGPjcA/wBVVVUAqgBVqlUAAH9VVQAAAP8AAAAeWSwgXS4AAAAAAAAAAAAAAAAAAADjgfmKAAAAEHRSTlMQoORdAgQBAwMDAgMBAP3+GuEscgAAIrBJREFUeNrtXemCpCyyDTbrm5mrvP/bXtlBg0VFxZn0R3dXZ2kGx0PsAMz9LhDg/7leLLnU/yC/+OIF3IuxFzeRl48hr+BFeMUlcbuNkBs5xCohIYQu6yUplfpa/15/pHT9QIlsf/FdWK28CtBVXLoR18nLnLxvc9eiZsT18tKduAD8HLzQZWqBF3KVcBVNatE2l2fEKrAZF+cvTS0nLyFLSV4DMVX4vkheC+8c4KWIuDIR9zi80AFWCypdJCYhCrASF97BVk8ZruXFCYDIKzV59WCnx1nr4V1os7ge3qeIoMm6UrWVBEHcdVxWMcCDXOBmahnSHhJXann9mB8SF5y4izwGr/TwNop7aVDqi+zUWk5cUikG/YyHoBUWVnlK3nWqWXAfUmP8krgW3latC5dYMAMx7Dt7rfdS9oxasLBekld6eW/3buwkW05OMg+vUWN1tQAXTJeS84qYnrhaWPEArlReFlfLezsVlCOzivsgvHBhdvWA1SldoxZu1QZk6SSvm2e3aTHoLK5s0GJwdnb1UAYptrdpBTXGVXl1FNdR9zZ5u8OrvQXoSoS+dN1Sof8sW+cBZ6S3uEpeBjcoMTvLbhC3DO/hgYhb5DTC3qEV1if2s2Fb69ufCq/BC2e01i1yBlmhs5aVd8mrDMR/eiqxF+GFg4ICu09OM83WWQbfwNVSoV8AAdoDvxXeJQcvDKFld9B2KYFMt9O2qxJ7EF5xiQhw9/SKoYVOuC5PyNtFKcCdRmwHL5wmgsL1CRp4aOGyOngEVz3LriuFR+HFdC7cw1dparvholQeun2F9p8H1cFleS8y96g6cBKeFBfRudCdr7oMuqgmFN2Hoi9imylosw2U9MokO2LFpBFsK66Rt1lcecWcrYqa6V6TRnmlFzhcB+Hd6dwm4f9p5KuUpvzJAAmpwDYDNRZUr0wyPkMTrkZcLe8f9nrYgQKw0rdws1mI5MXxPQLvylxxkAgr1xvUrGs3AVdKF+vFOQDnXAgI7YGNdevTk6wR11VxaXEnJ5eSdpVXiytcB6BFt0Xes46NNgtNRfAIXlVcFuHawSubdC4cIgI04CpDU4zusgRUAQrhO+9IA3M3ojbjKurqK5YXIhxTeXnEhoac+jnmtkwz6evJRl6OagTftNpWbdfMbScC8LlqbqUMnWf1Vi4z2Vpq2Mo8QP/55RtiZt7QvmPp0CIvPc5caJhmrpLc1mLi4a2rBUn+vLwNT67gGsja3rgDrmWswlvtKBzM1dfmlyvKHmhMnriVl9bkXSfZ0YwCqUHg5BXNTw5TrcKFSIfBxfllC5wnurfANAlUeHtQ3a7zq/w8ajqMJn64CdX01JGyRVNMgI7qSypPiZ+CV7T0jCjrKxqIUBPUsfVcE1+TrIeYUOGBVl5eIR0PRhr6Ww7qsBq8thnqCrxljeOZADU/hlZpcCm7KqpUCKSta/CyGbOwXkr8mDJxKTZVfs3Uqg+orMJ7qbjJ6/AuZqLBaUEdDS5WBaAqq2ICbwOWyCoNrhYFoFrZlqRHuOAaX64WXaozTVkzUSRCRVDarStD95VWmAAX9YGpB/Rpeqk1j7QxoQKvpi3vBS+pMKEE8PpZfrCGrt0aeSvQKvXFr+gDW9vu1udQKWVo0l3hgaFtN3h5HV4B5wSlvXu0eBHaBp3AizwgveWFkhJT4k5XeJDpGbg000rwLnl4S4KaNpfOiwB13Xg5De0/a7xQnKC9lyGIvMuvp0l1vAV40YaBy0qsBO+S+74iDyjcsgShqG/Xl1miHs/zoFPfCJq7QpVCg/oqheXdOrQweGk21IGjAe61gmu1apjFh5KiP8OWh2mbZW5buFuG9y55s05jLg22Glx6W/PQycLh6ovz437tttraXSls32jLPOEFHrAbF9MpeLGtFVQACfj4coqWUpjvXK46FYxntgKV58G9uFonLPluxQNevSkH743qK++bGBUGmURtz0Jrt+phhgmQ9doku33Z8pQwgTYFjkPBa00ZHJpg9wtaYkI2yil47/fvZBD71bTJLuTh5fcvt99aM+fSIGJPGeWcNjLciWz2zRIQ7RPsGR7Ele/GlGLG9sln4J3nGDCvwqDZUTxYYb2WUmBZrJApk+EtgYfkdUyQZJoaNqTIWb6n4FVM2IMErRNM2VvxlKD5cjJDGvJRgde3Mk+PiavUbVM7Vd5RfBBe4fyaSIUBYsGOZiHvYUJO3e9aSiaOzLFV5f3fg5teKSa08AAy8C7L/W7tngmxyLv5hVsw+SRhE9LWswkYd5Xf9ewFTRY+F+DIN+BNqAtNDoJ80oBVfEDMOJzJ6rxx5TLh8lF9YJmQLsSAJs31NGFLtn+BCSr6tqnqc0Ow0/BLx1Jl9/o1yZcmAkwiYxjI8zxQXbu4diLzXznQeSpuPK4QcMNQLKM8RV1o0FxvCZrLLLH9Ak5IciSj8iAX3wyx93uSLYVcBfgl2VAFtU74bUU69RLYmDzIGIZB9FcsgkBn4MOBY4PLsnet4l98w59pVAh4pg5mPpZG4JnYnb0naC50gHy085r+asg1yEH88JpGwBXxq4LiCVlJ9kRggzuK85wbCp/HIgLuypgVV28KiMYxO3VqK2VSwiDAtik35e/MgxEBhVw5CC/LB1hPDdkHDkyiHwxDhByjRyNCxhyztydYJubaA6iAHmeCIZk8OUJGsUEjoAphgAkGbYJpd3FYw5CDF4YRF0oT73XDkDcOOy9BRZB0XMOQ02vzaETAGTtEaIP2/GK6ii7ARyWCwNXacETAFQIdRHOhftbeS2BsVMPwrwy884AaAQtyB8nVonoVUQmjOooZeOVQvAVvYMepNTX5i8p/meZvXCi8YykE+6r/hSqEYVxw3HANW1tq9HLGMmSQZywZSVB8jeE3rglzcoZxwGIirDOODpz0ynkJ8BGVIDIKbTwioBOOjGSCOexLuOOmk3cqARGeDubgQM4yLEMl6bBJJZev2AZYhlcIlggEUQh8MEERpfUNdxGza+M5OPARkDE0KfmESsBihuEUwgyZBSJUjCYntob4C+5izvCOpxEAiRnocFoXkI6/T9gG1L0hA/J1dWr3m2iMN9ew1ZAfiRvMsSrJNV5VBFCndqxkUtZd/EhOCdjuggE1Apa/HVHnon2sw9YbP3epfVOQdnsYUdK95qIfCSB314gyYip3zLhsLyglv6ncC1yOT7QBFwshqus7hafxiSD2waMcMz4XWNwA848KvaIGIkfPJnlhdzmlDzUlDE8EzEUYdBkpwlnyI8J9vvio0wypN0j6I0I3cJcvBI+WtPIb7sw3ifCZfB1avvk5Cb3AxezuqNd+mcjPW+xHBPqJLIK6kD1H6M9b7EQEwCbZ32fs2C+3eBsRBva/kM19JBG/l9iHCNskzdBpW1Ta6fcaOyCLhebTd4iw/OLHXkT4lvu192h+RLhLI5CRmz3IM0QAQu+6Bp1n+z02R47MsazHLeICpfKWa/kR4WNEyB8Bfu2SnyHCMjQR2OeJMGi6DiECfIsI5HNE4D8i/IgwbOP1jwg/InySCPBfQAT4EeFHhC8Rgf2I8CPC+ERYHula/BFh9ITSfwMR+I8IPyJ8KI/wPSLMHyOC+BHhFiLAjwg9Rowl7/nARMA666YvEWHUotN+CeywC97QN3RPi2WvMvTIW51/nAhYuMtv+JrlPo0wJrDsYxsTYUS4gbjQ52Kf2UscYNCzivGLo+txxmUuTgQYkwjfWdeAL8y6x5TBdP3CD9selQj0GV3biwjsQ0s18QM7YEh44Vu6FlvrNLBPw5EodFB4cV07btDwrSUu2P7Rg2owdFn8yMsJP7SPEsc2IbkpJ97D6H5mxxRzfWeLBEBPSBr0vBF0F5KRV8F+akMtgiaqhzRlmc20Bq42fCgDBjRTdhqSCOgU+xuXCCDHPn6qLOqw1QaY8I1tp3GJ8J2AjOElzCE1GLYF79ApJaTsNOjZTjzjIoxpenObcg/sJKCnCgw5yZYsEYb0EbCTUcbdIUF85JwR/PzXcTMJ+uAO+alMAnyj6+ffmOoa+VyUzFE+A++agp5F9h3LMGbfoooPsGMf+b8/lFIa0TZkY4ZBMx9aIvKV0DyH8ICheTZmGBRefRIsegDov8bNJNDxrS4vWAYN779HJAIsnyryf+FM2D+04DQwvKtAU+aQ8IFtA4bsYLlQoN9a+AY64kXcL8LHjRswrTsWsiVX0cI7orOIlaIlDFt5wuIGOhZxoegqjuguQiY0H3knXny6jZRmxnuThm5YAys3/Urb9YyfTDdWdpEDobUlT4PBCxbZRX7ixPh83DASsmjb1+DwQj77IYdNKmEBr7Jlf8OASqqLqeVgXgLkKTzwyhEc6VFUAm9QCMPB66FDlmKMu2UG2ns9jJfABWnaXWEolQDezZVYlmbcRZDYThZj5BLwoAZb6TISvFaUaQJcJQzqJYgccd+HdpWBLk3XUPDCXFAJIzeowKi2DG30kYQN3qACEbLf2fAnm8N93+wCvuCRYRHvSJvTQJQMo9/ZHjKnEsjf2+LiNpb+TTC2cYDYtKFmd1CdgPeGvm4c0CZrIxZmMZZhVpBAFP2iyBKAD6mEt5MJgC+AJhzwbOM4thdqyI66QWQuSntVheX6kpTrgveuDWMcYK6ohJH3oUCRJfM/LxIhI1LWixzmANNIiInjKoHCNKTDmMnkvqjCoDiV8Ly4UmF8LCLkimbDliFztZ23HEaBdyFQ5qph+EQjYjQiZMq7w9Yccsr2pWxCThzfqIp7koNkE5I3jIeQr2nbKvv+cFX8Vo9wZifvMI0A3XfxNXinPNgZf1G+sU4eGqiQMQ6S/Ofx6Hz1sDKyBPWUs71vGDPY+QVNyL6hbYFUHepcK9ALOwQWkKsHZs9PNNjCu0GaTxnjsDy8X6hQO+XT6pfm/PTHW29zK9xS/2riHKeLfB1eaEqNPb5Ds+lPbTBJwDMvgDwrboYH+42i8YzTwxMtwAtZhyxLbfqgqK5PuW49IbfG8MlOsBWZLGjT1KTCHp1oHt5o75b9l2dc2ydJG/rV60zILiFQTICnxM31pu3fbnaiPecnCD95FBNs8ADNDpi+SzwDLAuzfP3S6VRaSdXLHmGCyPIALyRkokz5XBQZw0v8koZmB0yTlt8el008FtSIWvxSgFeZANmTwHA/JW/MFjbfv5QX1OuVe5Dg0BxbRb0bWpi3ur72PvNbETxRioSUtqnc6LTh+QWybL5bKezdWgWvyLxWyPZj3z7JMHtb+9INx59kLvA8D7L5zTwT3oFXTxf0a6f8uYd6ePCwnq1FLIWd7O6FFmae/+b8F0N2w7V74YU5C2+m/QgKTLhxksGcmV+16kFhOwLFhLvawQrhQrlSl3VrXoI3H7tCaXM4kiXQdVwP69lyUOaC5Tssr5izZqFWsS1MtNvghXku0Q/mE0y4hbVQPoi30tKVyzB68wC34Hp2J8UiE+6Cl5XeKBz3wCy0fatQfM6rAxu41kaaX3BooO2JrepFZQtdTukDG+rQMryis/Yq0baY1hSlXT80hfpBO63OICudy93Ag7mwOYWBFjprL7lc2Fm1pBN6wwtQooFJYMCZCFlDS9ncSSsoIVhFUNHwcgo6YX2GVmLT/dqrteDFi0zoCK96CCvRVtcOYD7JBAvtddqCqODaWq3nRSZYOwhdtEEJl+Yez6JOcErsfnjtNINaVFaElpjd+a6JWaHBkWpMmQnrLAOdA7owuzQNqCzzoFHviCITFLxKKwi4GV6To4ELpF0WKgm74DaqdwKrUaBLmQfQrgSLW1SsVLg0zaBOA60PpmblUoF3MfDCJXiXGrxirhKhRlqtwXTkcZy3hq0K1iKuR8sFrPw4q8XguBrTI1SzS1ZwnY6Y7yq89DK8SwVeMTcQoWZ43TRTRuZI5WzSk2v188ty6uOajmAwlf0aM80MtofmmbYntdll59cRh7QRXjgJ71KBN5pm0KC+ajsCqWlmEhLQwNyJG9W8srUq54lKQU3dJvKKBjYAN6qTVWE9U+1sgteqhSZ4Z2iGN6lxNQAxVyeZgkBha3bv5FkbvBLVIA9KTFp96KkUm2ICrYpr55nWDFl510+4qw2sd1TlPVXggm7wrmKafYgb4VUbQud7FnFRaX3fwJV+1ElrURRcib3+ISD+f0YqjsG1bgJRzJ7E8hIWMqvrbBPhinwIYFoXNGyceDIzrOClp+AN4p6BNz1sDpr1V8OOcWrSUKLExVi7/ueK6Trm+ty6Vptv0mF2oil0Ga4TrLzL0iZuJT3XF17RHV5o9GkaodXUVYMiq8BMQ6wFXEVUkNoPG3E9n/1psLypuNSIG11H5SUXWnvhKLyUbOU9Ku5umkGzqG2sjRycmJjqpwO3LyrDOl3JpMxTK7TON4/l1T8duV3XBi6IOz0LL933v0C75a2E6HkX/cQ9l/uKpoPMvXLJDs0vol0p9JF3v7KpTwG+q5y0R0FetZEt9AlcL6qDh+FdcHiPDIDPLeHDdR6wPm2GUC1m9aFBrwr3U/ASgXfZj8XafrhaJ4zeKm8n7TUAvHCYtXfOMlW56Nn6NIFOt99Jg649ZS/Ce3QccOMsM3L27S6EeqHovLidOhwO9Ohcpe3fnG9XPgHtLVSw5ffuXZumMaO7WlgjNgb3NJneQgXb8wSl7z3Vo9OZCoYG0y1d8jdoBacN7unqX+OdzgbCdjZAmYAn2+D6YatqKjDfuMRH9KWu9Q1uW6Z4E7y8ponOajA1zWgPMW+mQdxbJHsoA3KbNtjA28GitcIL12S9ylsp6QOwRthe5IK03W7372RgqHtVLWh4RUsXzhX8dc/MBWE1WXX89cgO8GCpS0/OM138M4XgR3ZiAT/V6HJW3nZ4Lw6JB70gD6sCasR88FDnmAvyoCaQ1LVhPbeH42l4bbvFAXihC7YG3IW2TTVdMHdNFk8fB2G4oMBVcshWcT0L+AviHoWXyiBvK7xdXoPtg9VFcV0QlYV5FXXavLQbtWnrAItuvogfxHUtg6+Im8ArK/BK27ti5D2gu3qlya03ortkzBpEXeJXtLB/mXiW+HYggPcOsQnianl9iX8jrm0HSm55Xd4CvLq95qS8PUfH48Y53TUTLtOu5CguRtjtHYRI5M2Ky8c4zWgDL9nIG/ct8nMJ464mrYbaqzMLkaYsjhrPNJC4LfCebvS8SWLVWiuUVJP6Swg+7vnCevGCEtJ46VpyPrC0Hl69FFP141+Xd+Th/q4nufWD4Hf9iPC7fkT4XT8i/K4fEX7Xjwi/60eE3/Ujwu/6EeF/5uK8VhatZdJ3RDDbxIhb8qt62wz+uYmiC2RcvJ9ynszGOftk8tRbIwhHhvgv829zHafqyfsK4nZ/YpEEbsa5L3+Pj24LH3DIRh8yxmq3u61h8uAle+joYjc1Vfgwbr0pkfrvgzhM7j4ri66XXlrfytUmM+qJj3SIcNO8oiAhFpK3FBpYUWj0dgImaq1NQTT7/kAfN0Nzh+SGTbV895bd8sQv7lw/0r06y5n9zdR95ifTusQuEkFL8sQh4L6J2F3LPSubWkWhQZQlEcUc5Ql5C6H2aFK3KA1XI8J+QaNbFDH78/8On8GuCKTv8/Iuy3KVCG6bmgfA366IMZDAGzxgqg3RcEB3z8WLsA2wBcFEQgRZIgK+m5NeQs2vE2H5IBEyiDxxbFxGFNWVTOxuSfpHT0q18x/5K6EGC1X6vEqE7M6ERgf/DxIBSqd0Tk/zQO37Ei/AB71I1p+2sf5YW5wPxK7KKRJB+wCe8jLu8lZnG/8PEiHmgUEk/Lg8ywTzcvQuMiYCN1tAMm0fWmGYIiORJ0I428+s4TCbC9qBrw465ykRpsLGnyeIMEHtxN8sEbJ31td3QenHOUJEb8pp99y0iPzVvq3cBVkZ7oSIoqGPele5OZDAuYj1JkAbNe6IAPE/uTsCJ9I+k7WQK/8nHmsEjoSx6X9E8kZEWAWxRIgD2RAFpm3NLlfAQyC3I0JGktB67LMOcQZi/1DYJwk4d4gsQffYnUwUClMkI9+FnOiIsiAlw4XtQ8zLQfZw1Ae6+gkB6d/po6PRJUTwqQk/fntkonmsyv5xcMpnSX0ECFLDPs7dIp1qhNlphNQ92d2FJJAQjQAuW7WRhEdvHPIheXioWt2+eaf+oFajAz0iehJSbOC8iMP+Q3xJPQ+SBemYxI8/Xb+TsKN2JibCtOGyN4fqF3g8sRQX7anBXiPoXIMNY9P4xh2sFe3HEBFBJUOMtSHMyb+7K2TKbOrJfe5HHGkEFVhbSSCB2j5SPdHksOyj/UOBLOGhk39Q5Hc4RNIXIJR/7l11zmx6jESmKnz9svPfdh9GukaL6T8n0Zj0mYuVSMU4i6BGyPZOYvgIYiJ4BEOSgFkeQFoIUFtbu0NeLBF8ZL06UJGt15tgO29qDbbdOGIiLOFzl2CK7pI6N+YvFQ+pjWmIXdyldeAUEyGShCZeB1vCI0FFTaubp8UR1D10iR7K/Q1K7lQh7CaiYmY43mBRz2N6D1LtUrvzS8M42TYIjEAINsdkS1fvTGUIZRqk6qOO109E0RVSUQXYrb0TzqxKQ+WDudB/J0QAl+Dze3P7w2nR1BQkCaVoO5coRbjdZl5SfxB9IEKyva2b3HK7G6hlopGIRCGtzSU6ImQk0dsfRLvF2OMKDRHMQxlJHxonC+yhXO5Q2cpZrvqbrN/ATPCFjGiKgsAUJPeyLe8kiSRz50pP+uXUUhfgIkmihvC3cdaZKpUQuSGCSRhQk5IgoO2EAQVLVgPEmcVls6uPfW/R+MNsABeW5ogQHevt7/KTxFIz/jqqXxJ3R1EmmDoO88xG3DERNg9ldPebzlaiZ/ZBgn5035TDIdi07YcWwOCRJDzxzln9zDhLBKPbIa4erTSn3FA7JYL5UgbCbChk6kwyfq25lEa0RFzGr0Z97JS0PiXHLsYEyJkGXXvwwKR32dXRRMZ7Y3vYIBAhkcROXfD3bdY3J0SIH7rYOMDLpobkLUM54+GJoHU3BB6kI/KFyz1IkkLimqaiMDNc2nCorNcIqrTDErK65+yIwKk/roHZactkLVkUEWGNMN1+XyaOmsB7VnpLfuYQMHPLE4F4Z3G9Ao7SnO3gMLSj8C+UqoyqdCorJoKK74mb5FRvROb1lsqGkMh4pETQDw0KSicKoiGBKdHUz6d3z2egHIcVh3RENBmR/XYEpIgIRhQXwukzOc0cn9uIoEtyNFII7scdEUw9EuzZh1bv62+mpbNLIyKwCANpFKkdBvubo+dpbZNJKEVm2AeT0V2RaSARLSiZY9NgxmvnrlFtEdjhkXvTQCD+0M4LCGrHjohWTnN1RGBBDWdH5N+199D9h7ANVu0I7Q/r79FmIjiVIIIbY4iIEsFMn5B4tDKRwu5QgQjMBM2x7jTvlzIfIgv3QMgQQXjPSfq7nF02ngoJXrsQq78vQxKJBWdK7a/gHV1wQjrrOs9/7mXHRNAwiMh1Y6qNy9TnrHTzHhHYXo4IK5oC+FwckQdJPdJiZDJWkbm2tBD+642+JlIeIILTAZOPOBaYMY1gJEqDogNEsL8EEAYd4rlYLjsQnksxW9zTu6wYf4EIzAavwXh5IhCXjXJvk/swGEIWg8q9RjC+kJg9L0xKD5bwlTtETH9NdLE5evFREI7gQASk5Xj3SCtN7JMILQoL2kJnD8UBIkDk2wSPAXMWDcWiNrQjRLBaZ5o92VWEamKf6KLBA8/VGoj3F/y1yGgeREbah4wRERYfny7SE4FsfH1vtSIiuKPdvD5mvvzqFZt/EPeNVlF7im6MQYiA4BCcXEvlBCRpReNBzDhWN1ruoGkw7zd4CNF/78LH7WlJ3kf4V40IoexpodIguH1coiuwJkcE52Du7lqYP9bXcRMhQlCX/qErESw7J0jn5IYIyQwOnpiIiLBxn6coaPIuvSMCJN0hGA7g/QcUJM7T77PkTgLCdh9B/9v4BX+rQvAQ7k2D+dZoz/4QNUCNCL7c4onAo6hsD1aBCEvprnRKQhMRxMxp8mYifzEignVC3EMjlIklghDzJqA+QgR0RJA9sFq9KZ5aFaucpFUW9BARTOqA2PjK+d64RtC/IEPPVcgjiFwZe9uPEBOhBECJCLm9o1kwDZ4IsCMC2RHBW4mE0DsiLCkRPFQQiODCUJ9ii4gQ4pCUCFCktlVWOBGgSARYjuQRXKCmlAnXjMgTwSbEQ2LWeX4kX1YvEqFAdn5cI9BII7AWIpAQirRohGXzUIQIcdId1whalA3vshOCljQCLRPBOHyktt1vRAQtvIfeF8gwIsz2ZAi5bPJxu9QizN4U5Ilg72b7q+Qsun9jd02niMDnmcptPjB+We1EEL4M58/79mEj9Y4GRgSZw8EOCB1uiQgmuKmt44iJ4E2C7lYomAZHBaUUmOlMDbU22LZrsbT6uCMC/FlvmR1rVZvcVMWvM0RoixpaiBAyZmyLiA81xI4IxOojFAf38Ez7XV4jlIsNsCfCbG2CcRpFmQj6/as9PLn9Yp9y82ElmGMIXVktSwQfP3M3Z7ju9ODApzwRwOcRwN4nbNMGv0AEH3/bjUp5SB0cJIJPbbKogUm4aoJNWSVEsCNSFeNkRBx4lAkRIDYgQY0IShTcSwBUI7iwUR0SHpejcSI4ILT2TlOc5uRpd9yYYUKBCHOI5G2ADrNfJJUlgi8L2Ls0WlHXzjkiQNBsQrcUYZnFFiKEVJTNRytIZn/+aTLu4KS5vIJARuQ/1DWoCSKQykSwcgLqwBGCEMH6FUn5qUAEkwHR3t7knaOoQ8+XgRZ9Mm+eCLscu3pVBKrNqzbZzsL3LQyumAb/bx+Qo7WGJo0Q14H8jrbu9DWbitgFKciIts0/C+M7kCoaQX8ql21zJOhmINNIsCGCmHcJAYQIk4sJ9dvXRIhdXumSfb5qbPzaPBEmx3ZXdVOKhKrT2qYiEez0XaJane7amU4TQYS6PgkFxXOmwSYKTXsLtelSGfda7HwEbERhZjmvg0Yg2Wa5immw7cosXpUMImmg3GgE+4CowQTNI8TZQTOl0y5+abckdzwo+wi7XhHf8z0XU8yQdmO4Yn2iLg5rhKQfIQrnjhNh9eVDv5CM92/3XTBbjYCOyOZFomYFmYJUJ8JkxrhZyqE1tqnn7E2DVyIFIoDv0WTWa4fCuh6r6IpEsN7JNomgm58KGoHPBLuLXzANSsvRjfyniTBx9MjusPx2ZxoiLRKN6I/PWGNeNIqaRuCmp1WrGnu8AOguPt/sttUINtSALBHM0fRmIS1zxi6/9lG3X05R0SkiwhJr+XlzFvdqJmK0FxrX24ILs+GPDDEoWfbvbMkQIf7VOXkXK3QJEXIPxYhgOnfo/oDSoAHosnPj8iNCQKJpQ+4SEWH3ZGbKD8ZKUa1S4uTw5rc1JSElgmGGLvsSpWaYPdjBrJ4B2KyGljI5CSa4xLr4Gk0fW4yFKFnp6ijUL9T198W1XDYnS0akL8eouyb3Os22Cu6dmSMJIOyPENUa7EO5mcc65nUL1dimizn6TbAPCkPSvxkTwYyKxojQpM/cCgJpTT8sHoxHtHmcyef55tVoFwmz1JEm/chTgEq6FdFJuWihGyJAmnvgcRez/SLma2ChFz8sJ6DeINJ0fQJxiwKMYMx24k9Ryz4xto+Ghv7J3Rd175NYl5p1C/4uSNc1uLcbfTt3awAcvn9utUJwpPRGAvaB7sbJrUNwv+kf+rcdEk8WIrgtI/zZOFO6GIEkvd9u6YIdUXoouwGJbkFSRHDrGjbDhSTxo0WxlUuSnDoJWzkm1XafEEGva/hz/wjLGmRIc8GcLBHT50HYMyvad4qxVQt32EXjfdy0hLgjJ7rsRmK2FulzFJs7/Ymx1oHxAMN+RCbUOwpSDLA5rMPugsO7AWUk+X9Wid3ECJrgewAAAABJRU5ErkJggg==";
 
@@ -2837,7 +2842,7 @@ function plantCheckSections(){
 
   /* defects already on this machine: asked about every day until someone says it's fixed */
   const recId = formState ? formState.id : null;
-  const known = openDefects(pid).filter(d => d.checkId !== recId && (!d.date || !formState || d.date <= formState.date));
+  const known = openDefects(pid).filter(d => !d.fixReported && d.checkId !== recId && (!d.date || !formState || d.date <= formState.date));
   Object.keys(vals).filter(k => k.indexOf("fx_") === 0).forEach(k => {
     const d = (DB.defects || []).find(x => x.id === k.slice(3));
     if(d && !known.some(x => x.id === d.id)) known.push(d);
@@ -4696,7 +4701,8 @@ function checkLabels(plantId){
 /* Defects come off submitted plant inspections:
    - each row under Defects (and, on older sheets, each check answered No)
      becomes an open defect on that machine;
-   - "has this been fixed?" answered Yes on a later sheet closes it, with any photo.
+   - "has this been fixed?" answered Yes on a later sheet reports it fixed, with any
+     photo, for the site or project manager to sign off.
    The id comes from the sheet, so every phone works out the same defects and
    none is raised twice. Runs on submit and after each sync. */
 function defectFromSheet(rec, key, item, description, photos){
@@ -4734,10 +4740,14 @@ function raiseDefects(rec){
   Object.keys(d).filter(k => k.indexOf("fx_") === 0 && d[k] === true).forEach(k => {
     const df = DB.defects.find(x => x.id === k.slice(3));
     if(!df || df.status !== "open") return;
-    df.status = "closed"; df.fixedAt = rec.submittedAt || Date.now();
-    df.fixNote = "Reported fixed on " + (rec.ref || "the inspection") + (rec.by ? " by " + rec.by : "");
-    df.fixPhotos = d["fxp_" + df.id] || [];
-    df.fixedBy = rec.by || ""; df.fixCheck = rec.id; df.updatedAt = Date.now();
+    /* The check only reports it fixed. It stays open until a site or project
+       manager signs it off, or says it's still there. Each check counts once,
+       so a defect that's been reopened or sent back isn't reported again by the
+       same check. */
+    if(df.fixCheck === rec.id || (df.fixChecks || []).includes(rec.id)) return;
+    df.fixChecks = (df.fixChecks || []).concat(rec.id);
+    df.fixReported = { by:rec.by || "", at:rec.submittedAt || Date.now(), date:rec.date, ref:rec.ref || "", photos:d["fxp_" + df.id] || [] };
+    df.updatedAt = Math.max(Number(df.updatedAt) || 0, (rec.submittedAt || Date.now())) + 1;     /* the same on every phone */
     changed = true;
   });
   return changed;
@@ -9371,7 +9381,7 @@ function homeView(){
       <div class="week">${days.map(ring).join("")}</div>
     </div>
 
-    ${isToday ? plantUseCard() : ""}
+    ${isToday ? syncTroubleCard() + plantUseCard() : ""}
     <div class="daylead">
       <div class="big">${restDay ? "&mdash;" : ahead ? "Get ahead" : p.pct===null ? "&mdash;" : p.pct + "%"}</div>
       <div class="meta">
@@ -9442,7 +9452,7 @@ function homeView(){
         ${defectCount ? `<button class="task alert" data-go="plant">
           <span class="tick">!</span>
           <span class="txt"><b>${defectCount} plant defect${defectCount===1?"":"s"} open</b>
-            <span>${esc(faulty.map(x=>plantLabel(x.m)).join(", "))}</span></span>
+            <span>${esc(faulty.map(x=>plantLabel(x.m)).join(", "))}${(n => n ? ` &middot; <b>${n} reported fixed, to sign off</b>` : "")(faulty.reduce((n,x)=>n+x.df.items.filter(d=>d.fixReported).length,0))}</span></span>
           <span class="go">&rsaquo;</span></button>` : ""}
         ${behindCount ? `<button class="task warn" data-go="outstanding">
           <span class="tick">!</span>
@@ -10620,6 +10630,15 @@ function defectView(){
           `</div>` : ""}
         <button class="btn line sm" style="margin:12px 0 0" data-reopen-def="${d.id}">Reopen</button>
       </div>`
+    : d.fixReported && !fixDraft
+    ? `<div class="card" style="background:var(--warn-bg);box-shadow:none">
+        <h3 style="color:var(--warn-700)">Reported fixed</h3>
+        <p style="margin-top:4px">${esc(d.fixReported.by||"")} said it was fixed on ${esc(shortDate(d.fixReported.date))}${d.fixReported.ref?" ("+esc(d.fixReported.ref)+")":""}. It stays open until you sign it off.</p>
+        ${(d.fixReported.photos||[]).length ? `<div class="pg" style="margin-top:10px">`+
+          d.fixReported.photos.map(ph=>`<div class="ph"><img src="${ph.src}" data-taken="${ph.takenAt||""}"></div>`).join("")+`</div>` : ""}
+      </div>
+      <button class="btn" data-fixstart="1">Sign it off as fixed</button>
+      <button class="btn line" style="margin:0" data-stillthere="${esc(d.id)}">It's still there</button>`
     : fixDraft
     ? `<div class="card" style="box-shadow:inset 0 0 0 1.5px var(--green)">
         <h3 style="margin-bottom:12px">Close this out</h3>
@@ -12657,6 +12676,12 @@ function newJobView(){
     <button class="btn ghost" data-go="project">Cancel</button>`;
 }
 
+/* job details are saved by the project manager and the office. A site manager could
+   type here, but the change never left their phone. */
+function canEditJob(){
+  const s = window.sitehubAuth && sitehubAuth.can ? sitehubAuth.can("jobs", "edit") : null;
+  return s === null || (!!s && s !== "own");
+}
 function jobView(){
   const week = jobWeek();
   const c = cfg();
@@ -12691,12 +12716,16 @@ function jobView(){
   return `<div class="top"><button class="chip" data-go="project">&lsaquo; Project</button></div>
     <h1 class="greet" style="font-size:22px;margin-top:12px">The job</h1>
     <p class="sub">${esc(DB.job)}</p>
+    ${canEditJob() ? "" : `<div class="card" style="background:var(--info-bg);box-shadow:none"><p>These are set by the project manager or the office. If something's wrong, let them know.</p></div>`}
 
     <div class="sect">Details</div>
     <div class="card">
       <div class="f"><label>Job name</label>
-        <div class="hint">It appears on every record and every sheet.</div>
-        <input class="in" data-jobf="name" value="${esc(DB.job)}"></div>
+        ${(syncCfg().jobs || {})[DB.job]
+          ? `<div class="hint">The name links the job to every record on site, so it can't be changed here.</div>
+        <input class="in" value="${esc(DB.job)}" disabled></div>`
+          : `<div class="hint">It appears on every record and every sheet.</div>
+        <input class="in" data-jobf="name" value="${esc(DB.job)}"></div>`}
       <div class="f"><label>Principal contractor</label>
         <input class="in" data-jobf="pc" value="${esc(jobInfo().pc||"")}"></div>
       <div class="f"><label>Site address</label>
@@ -14071,6 +14100,15 @@ function tsEntryHours(e){
   return mins > 0 ? Math.round((mins/60)*100)/100 : 0;
 }
 
+/* what a corrected day says about itself, on screen, in the PDF and in Excel */
+function tsFixText(e, why){
+  return [why, "corrected by " + (e.by || "a manager") + (e.was ? ", diary says " + e.was : "")].filter(Boolean).join(" — ");
+}
+/* hours on the timesheet are the project manager's (the database says so too) */
+function canEditHours(){
+  const s = window.sitehubAuth && sitehubAuth.can ? sitehubAuth.can("timesheets", "edit") : null;
+  return s === null || (!!s && s !== "own");
+}
 function timesheetWeek(ws, opts){
   opts = opts || {};
   const days = weekDays(ws);
@@ -14097,15 +14135,21 @@ function timesheetWeek(ws, opts){
 
   /* then anything added on the timesheet, for days the diaries do not cover */
   tsEntries().filter(e=>days.includes(e.date)).forEach(e=>{
-    if(people[e.key] && people[e.key].days[e.date]) return;      /* the diary has it */
+    const had = people[e.key] && people[e.key].days[e.date];
+    if(had && (!e.fix || had.leave)) return;                     /* the diary has it */
+    if(had) people[e.key].total -= had.hours || 0;               /* a correction: the diary stays as signed */
+    if(e.fix && e.onSite === false){
+      if(had) people[e.key].days[e.date] = { hours:0, start:"", finish:"", normal:false, reason:tsFixText(e, "Not on site"), manual:true, corrected:true, tsId:e.id };
+      return;
+    }
     if(!people[e.key]) people[e.key] = { name:e.name, trade:e.trade, key:e.key, days:{}, total:0 };
     const h = tsEntryHours(e);
     const std = hoursFor(null, e.date);
     const normal = !!std.working && e.start===std.start && e.finish===std.finish
       && Number(e.breakMins)===Number(std.breakMins);
     people[e.key].days[e.date] = { hours:h, start:e.start, finish:e.finish, normal,
-      reason: e.reason || (std.working ? "" : "Weekend working"), breakMins:e.breakMins,
-      manual:true, tsId:e.id };
+      reason: e.fix ? tsFixText(e, e.reason) : e.reason || (std.working ? "" : "Weekend working"), breakMins:e.breakMins,
+      manual:true, corrected:!!e.fix, tsId:e.id };
     people[e.key].total += h;
   });
 
@@ -14118,32 +14162,38 @@ function timesheetWeek(ws, opts){
   return { days, people:Object.values(people) };
 }
 
-/* Correcting a day: it writes back into that day's diary, so the timesheet and
-   the diary never say different things. */
+/* Correcting a day. The diary has been signed off, so it isn't touched: the
+   correction sits on the timesheet with who made it and what the diary says. */
 function editTimesheetDay(date, personKey){
+  if(!canEditHours()){ toast("Hours are corrected by the project manager."); return; }
   const rec = DB.records.find(r=>r.date===date && r.job===DB.job
     && (r.form||"diary")==="diary" && r.status==="submitted");
   const row = rec ? (rec.data.labourTable || []).find(r=>(r.id||r.name)===personKey) : null;
   /* no diary for the day, or they are not on it: hours go on the timesheet itself */
-  if(!rec || !row || (row.onSite!==true && !row.leave && tsEntryFor(date, personKey))){
+  const fix = (e => e && e.fix ? e : null)(tsEntryFor(date, personKey));
+  if(!rec || !row || (row.onSite!==true && !row.leave && !fix && tsEntryFor(date, personKey))){
     editTimesheetEntry(date, personKey); return;
   }
 
   const h = hoursFor(null, date);
-  const draft = {
-    onSite: row.onSite !== false,
+  const asDiary = {
+    onSite: row.onSite === true,
     normal: row.normal !== false,
     start: row.start || h.start,
     finish: row.finish || h.finish,
     reason: row.reason || ""
   };
+  const draft = fix ? { onSite:fix.onSite !== false, normal:fix.start === h.start && fix.finish === h.finish,
+    start:fix.start || h.start, finish:fix.finish || h.finish, reason:fix.reason || "" } : Object.assign({}, asDiary);
+  const dayHours = () => Math.round(rowHours(Object.assign({}, row, draft, { onSite:true }), date) * 100) / 100;
+  const diarySays = asDiary.onSite ? (asDiary.normal ? h.start + " to " + h.finish : asDiary.start + " to " + asDiary.finish) : "not on site";
 
   const wrap = document.createElement("div");
   wrap.className = "scrim";
   const paint = () => {
     wrap.innerHTML = `<div class="dlg">
       <h3>${esc(row.name || "This person")}</h3>
-      <p>${longDate(date)} &middot; ${esc(rec.ref || "diary")}</p>
+      <p>${longDate(date)} &middot; the signed diary (${esc(rec.ref || "diary")}) says ${esc(diarySays)}</p>
       ${row.leave ? `<div class="card" style="background:var(--info-bg);box-shadow:none">
         <p>Booked off as ${esc(row.leave)}. Change that under Time off.</p></div>
         <button class="btn" style="margin:0" data-x>Close</button>`
@@ -14172,7 +14222,7 @@ function editTimesheetDay(date, personKey){
               placeholder="Overtime, early finish"></div>` : ""}
         <div class="card" style="background:var(--green-50);box-shadow:none;margin-bottom:16px">
           <div class="spread"><span>Hours for the day</span>
-            <b style="font-size:17px">${Math.round(rowHours(Object.assign({},row,draft,{onSite:true}), date)*100)/100}</b></div>
+            <b style="font-size:17px" data-hrs>${dayHours()}</b></div>
         </div>` : ""}
       <button class="btn" data-save>Save the change</button>
       <button class="btn ghost" style="margin:0" data-x>Cancel</button>`}
@@ -14183,22 +14233,20 @@ function editTimesheetDay(date, personKey){
     wrap.querySelectorAll("[data-on]").forEach(b=>b.onclick=()=>{ draft.onSite = b.dataset.on==="1"; paint(); });
     wrap.querySelectorAll("[data-nm]").forEach(b=>b.onclick=()=>{ draft.normal = b.dataset.nm==="1"; paint(); });
     wrap.querySelectorAll("[data-tf]").forEach(el=>{
-      el.oninput = () => { draft[el.dataset.tf] = el.value; };
-      el.onchange = () => { draft[el.dataset.tf] = el.value; paint(); };
+      /* only the total is refreshed: redrawing the box on the way to Save lost the tap */
+      el.oninput = el.onchange = () => { draft[el.dataset.tf] = el.value; wrap.querySelector("[data-hrs]").textContent = dayHours(); };
     });
     const x = wrap.querySelector("[data-x]"); if(x) x.onclick = () => wrap.remove();
     const sv = wrap.querySelector("[data-save]");
     if(sv) sv.onclick = () => {
-      row.onSite = draft.onSite;
-      if(draft.onSite){
-        row.normal = draft.normal;
-        if(!draft.normal){ row.start = draft.start; row.finish = draft.finish; row.reason = draft.reason; }
-        else { delete row.start; delete row.finish; delete row.reason; }
-      }
-      rec.updatedAt = Date.now();
-      rec.amendedAt = Date.now();
+      const start = draft.normal ? h.start : draft.start, finish = draft.normal ? h.finish : draft.finish;
+      const same = draft.onSite === asDiary.onSite && (!draft.onSite || (start === (asDiary.normal ? h.start : asDiary.start) && finish === (asDiary.normal ? h.finish : asDiary.finish)));
+      DB.tsHours = (DB.tsHours || []).filter(e => !(e.fix && e.job === DB.job && e.date === date && e.key === personKey));
+      if(!same) DB.tsHours.push({ id:fix ? fix.id : "ts_" + Date.now(), job:DB.job, date, key:personKey, fix:true, onSite:draft.onSite,
+        name:row.name || "", trade:row.trade || "", start, finish, breakMins:Number(h.breakMins) || 0,
+        reason:(draft.normal ? "" : draft.reason || "").trim(), was:diarySays, recId:rec.id, by:cfg().user.name, at:Date.now(), updatedAt:Date.now() });
       save(); wrap.remove(); render();
-      toast("Diary updated — " + shortDate(date));
+      toast(same ? "Back to what the diary says" : "Hours corrected — the signed diary stays as it was");
     };
   };
   document.body.appendChild(wrap);
@@ -14241,7 +14289,7 @@ function editTimesheetEntry(date, personKey){
         <input class="in" data-tf="reason" value="${esc(draft.reason||"")}"
           placeholder="Weekend working, overtime"></div>
       <div class="card" style="background:var(--green-50);box-shadow:none;margin-bottom:16px">
-        <div class="spread"><span>Hours for the day</span><b style="font-size:17px">${hrs}</b></div>
+        <div class="spread"><span>Hours for the day</span><b style="font-size:17px" data-hrs>${hrs}</b></div>
       </div>
       <p style="font-size:12.5px;color:var(--ink-3);margin:-4px 0 14px">Goes on the timesheet only.
         If a diary is submitted for this day with them on it, the diary takes over.</p>
@@ -14253,8 +14301,11 @@ function editTimesheetEntry(date, personKey){
   };
   const wire = () => {
     wrap.querySelectorAll("[data-tf]").forEach(el=>{
-      el.oninput = () => { draft[el.dataset.tf] = el.dataset.tf==="breakMins" ? Number(el.value)||0 : el.value; };
-      el.onchange = () => { el.oninput(); paint(); };
+      el.oninput = el.onchange = () => {
+        draft[el.dataset.tf] = el.dataset.tf==="breakMins" ? Number(el.value)||0 : el.value;
+        const n = tsEntryHours(draft);
+        wrap.querySelector("[data-hrs]").textContent = n; wrap.querySelector("[data-save]").disabled = !(n > 0);
+      };
     });
     wrap.querySelector("[data-x]").onclick = () => wrap.remove();
     const rm = wrap.querySelector("[data-rm]");
@@ -14268,7 +14319,7 @@ function editTimesheetEntry(date, personKey){
       const entry = { id: existing ? existing.id : "ts_"+Date.now(), job:DB.job, date, key:personKey,
         name: person.name||"", trade: person.trade||"", start:draft.start, finish:draft.finish,
         breakMins: Number(draft.breakMins)||0, reason:(draft.reason||"").trim(),
-        by: cfg().user.name, at: Date.now() };
+        by: cfg().user.name, at: Date.now(), updatedAt: Date.now() };
       DB.tsHours = (DB.tsHours||[]).filter(e=>e.id!==entry.id).concat([entry]);
       save(); wrap.remove(); render();
       toast((existing ? "Hours updated — " : "Hours added — ") + shortDate(date));
@@ -14640,6 +14691,7 @@ function jobsDashView(){
       <div class="${tot.overdue ? "warn" : ""}"><span>Overdue forms</span><b>${tot.overdue}</b></div>
       <div class="${tot.exams ? "warn" : ""}"><span>Exams overdue</span><b>${tot.exams}</b></div>
     </div>
+    ${syncTroubleCard()}
     ${rows.length ? rows.map(card).join("") : `<div class="card"><h3>No jobs yet</h3><p>Jobs set up here or in the admin hub appear here.</p></div>`}
     ${(() => { const k = window.sitehubAuth && sitehubAuth.can ? sitehubAuth.can("jobs", "create") : null;
       return (k === null ? isDashRole() : !!k) ? `<button class="btn line" style="margin:2px 0 0" data-newjob="1">+ Create new job</button>` : ""; })()}`;
@@ -14695,7 +14747,7 @@ function timesheetView(){
     if(c && c.leave){ cls = "hol"; val = c.leave; }
     else if(c){ cls = c.normal ? "norm" : "extra"; val = round(c.hours); }
     return `<button class="tsday ${cls}${weekend?" we":""}" data-tsedit="${d}|${esc(p.key)}"
-      ${c && c.manual ? `title="Added on the timesheet" style="box-shadow:inset 0 -3px 0 var(--green)"` : ""}>
+      ${c && c.manual ? `title="${c.corrected ? esc(c.reason) : "Added on the timesheet"}" style="box-shadow:inset 0 -3px 0 var(--green)"` : ""}>
       <span class="dl">${LETTERS[i]}</span><span class="dv">${esc(val)}</span></button>`;
   };
 
@@ -14735,12 +14787,12 @@ function timesheetView(){
         <span><i style="background:var(--canvas);box-shadow:inset 0 0 0 1px var(--line)"></i>Normal hours</span>
         <span><i style="background:var(--warn-bg)"></i>Outside normal hours</span>
         <span><i style="background:var(--info-bg)"></i>Booked off</span>
-        <span><i style="background:var(--canvas);box-shadow:inset 0 -3px 0 var(--green)"></i>Added on the timesheet</span>
+        <span><i style="background:var(--canvas);box-shadow:inset 0 -3px 0 var(--green)"></i>Added or corrected here</span>
       </div>
       <p style="font-size:12.5px;color:var(--ink-3);padding:8px 4px 0">
         Hours are finish minus start, less that day&rsquo;s break.
-        Tap any day to correct it — the change goes back into that day&rsquo;s diary.
-        Tap a day with no diary, like a Saturday or Sunday, to add hours straight onto the timesheet.</p>
+        ${canEditHours() ? `Tap any day to correct it. The signed diary stays as it is, and the timesheet shows who corrected it.
+        Tap a day with no diary, like a Saturday or Sunday, to add hours straight onto the timesheet.` : `If any hours are wrong, tell your project manager — they correct them.`}</p>
 
       ${subbieCardHtml(ws)}
 
@@ -15703,7 +15755,15 @@ function bind(){
   });
 
   const fxs = app.querySelector("[data-fixstart]");
-  if(fxs) fxs.onclick = ()=>{ fixDraft = { note:"", photos:[] }; render(); };
+  if(fxs) fxs.onclick = ()=>{
+    const f = ((DB.defects||[]).find(x=>x.id===view.id)||{}).fixReported;
+    fixDraft = f ? { note:"Reported fixed by " + (f.by||"the operative") + (f.ref ? " on " + f.ref : ""), photos:(f.photos||[]).slice() } : { note:"", photos:[] };
+    render(); };
+  const stl = app.querySelector("[data-stillthere]");
+  if(stl) stl.onclick = ()=>askConfirm("Still there?","It goes back to an open defect, and the next check on this machine asks about it again.","Still there",()=>{
+    const d = DB.defects.find(x=>x.id===view.id);
+    delete d.fixReported; d.updatedAt = Date.now(); save(); render(); toast("Back to open");
+  });
   const fxc = app.querySelector("[data-fixcancel]");
   if(fxc) fxc.onclick = ()=>{ fixDraft = null; render(); };
   const fxn = app.querySelector("[data-fixnote]");
@@ -15733,14 +15793,14 @@ function bind(){
     if(!fixDraft.note.trim()){ toast("Say what was done to fix it."); return; }
     const d = DB.defects.find(x=>x.id===view.id);
     d.status="closed"; d.fixNote=fixDraft.note.trim(); d.fixPhotos=fixDraft.photos;
-    d.fixedBy=cfg().user.name; d.fixedAt=Date.now();
+    d.fixedBy=cfg().user.name; d.fixedAt=Date.now(); d.updatedAt=Date.now(); delete d.fixReported;
     fixDraft=null; save(); render(); toast("Defect closed out");
   };
   const rop = app.querySelector("[data-reopen-def]");
   if(rop) rop.onclick = ()=>{
     const d = DB.defects.find(x=>x.id===view.id);
     askConfirm("Reopen this defect?","It goes back on the machine as an open fault.","Reopen",()=>{
-      d.status="open"; delete d.fixedAt; save(); render(); toast("Reopened");
+      d.status="open"; delete d.fixedAt; d.updatedAt=Date.now(); save(); render(); toast("Reopened");
     });
   };
   app.querySelectorAll("[data-repbook]").forEach(el=>el.onclick=()=>{
@@ -16932,6 +16992,7 @@ function bind(){
     toast(checksOnPaper() ? "Checks are on paper — scan them in on the Friday"
                           : "Checks are back in the app");
   });
+  if(view.name === "job" && !canEditJob()) app.querySelectorAll("[data-jobf],[data-jw],[data-jwv]").forEach(el=>{ el.disabled = true; });
   app.querySelectorAll("[data-jw]").forEach(el=>el.onclick=()=>{
     const [i,key,val] = el.getAttribute("data-jw").split(":");
     setJobDay(Number(i), { [key]: val === "1" });
@@ -17859,7 +17920,7 @@ function printTimesheet(ws){
     </table>
     <div class="foot"><span>${esc(c.company)} · timesheet w/c ${shortDate(ws)}</span>
       <span>Built from the site diaries${people.some(p=>Object.values(p.days).some(x=>x.manual))
-        ? " and hours added on the timesheet" : ""} · ${stamp(Date.now())}</span></div>`;
+        ? " with hours added or corrected on the timesheet" : ""} · ${stamp(Date.now())}</span></div>`;
   document.getElementById("sheetTitle").textContent = "Timesheet — w/c " + shortDate(ws);
   /* what the file ends up called: a printed PDF is named after the page */
   document.title = timesheetDocName(ws);
@@ -18386,8 +18447,95 @@ async function cloudUpload(path, v){
 
 /* ------------------------------------------------------------------ jobs -- */
 
-function cloudForgetJob(name, jobId){
+/* The office renamed a job. It's the same job (same id), so everything here moves
+   to the new name. What was in step with the office stays in step. */
+async function cloudRenameJob(from, to, jobId){
+  const c = syncCfg(), co = sitehubAuth.user.companyId, inStep = [];
+  for(const kind of CLOUD_KINDS) for(const it of (DB[kind] || []).slice()){
+    if(!it || it.job !== from || it.id == null) continue;
+    const key = jobId + "|" + kind + "|" + it.id;
+    if(c.known[key] !== undefined && cloudPrint(await cloudPrepare(it, jobId, co, [])) === c.known[key]) inStep.push([key, it]);
+  }
+  CLOUD_KINDS.forEach(k => (DB[k] || []).forEach(x => { if(x && x.job === from) x.job = to; }));
+  ["jobInfo","jobWeek","jobHours","jobStart","jobForms"].forEach(k => { if(DB[k] && DB[k][from] !== undefined){ DB[k][to] = DB[k][from]; delete DB[k][from]; } });
+  DB.config.jobs = Array.from(new Set((DB.config.jobs || []).map(n => n === from ? to : n)));
+  if(DB.job === from) DB.job = to;
+  if(c.jobs && c.jobs[from]){ delete c.jobs[from]; c.jobs[to] = jobId; }
+  for(const [key, it] of inStep) c.known[key] = cloudPrint(await cloudPrepare(it, jobId, co, []));
+}
+/* what an item is called when we have to talk about it */
+function itemWords(kind, x){
+  if(kind === "records") return [sheetTitleFor(x), x.date ? shortDate(x.date) : "", x.status === "submitted" ? x.ref || "" : "not signed off"].filter(Boolean).join(" · ");
+  const n = { plant:"Plant", labour:"Person", lifting:"Lifting gear", tools:"Work equipment", deliveries:"Delivery", events:"Calendar entry", defects:"Defect", leave:"Time off",
+    vos:"Dayworks sheet", packs:"H&S pack", scans:"Scanned sheet", tsHours:"Timesheet hours", rams:"RAMS", progress:"Progress photo" }[kind] || "Item";
+  return n + ((d => d ? " · " + d : "")(x.item || x.name || x.description || x.title || x.ref || (x.date ? shortDate(x.date) : "")));
+}
+function tellUser(title, html, extra){
+  const w = document.createElement("div"); w.className = "scrim";
+  w.innerHTML = `<div class="dlg"><h3>${esc(title)}</h3>${html}${extra || ""}<button class="btn" style="margin:0" data-ok>OK</button></div>`;
+  w.onclick = e => { if(e.target === w) w.remove(); };
+  w.querySelector("[data-ok]").onclick = () => w.remove();
+  document.body.appendChild(w); return w;
+}
+/* Anything on this phone the office hasn't got: work from a job this person has been
+   taken off (kept safe, and sent if they go back on it), and changes the office turned
+   down. Before, both went wrong without a word. */
+const canSaveKind = kind => !(isOperativeMode() && kind !== "records");
+function refusedList(){ return (syncCfg().refused || []).filter(x => canSaveKind(x.kind)); }
+function syncTroubleCard(){
+  const n = (DB.unsent || []).length, b = refusedList().length;
+  if(IS_DEMO || (!n && !b)) return "";
+  return `<button class="card" style="width:100%;text-align:left;background:var(--warn-bg);box-shadow:none;margin-bottom:12px" data-synctrouble>
+    <h3 style="color:var(--warn-700)">${n + b} thing${n + b === 1 ? "" : "s"} on this phone the office doesn't have</h3>
+    <p style="color:var(--ink-2)">Tap to see what and why.</p></button>`;
+}
+function syncTroubleOpen(){
+  const u = DB.unsent || [], b = refusedList();
+  const w = tellUser("Not with the office", `
+    ${u.length ? `<p>You were taken off the job before these were sent. They're safe on this phone. If you're put back on the job they send themselves; otherwise show this to your project manager.</p>
+      <ul style="margin:8px 0 14px 18px">${u.map(x => `<li>${esc(x.job)}: ${esc(itemWords(x.kind, x.item))}</li>`).join("")}</ul>` : ""}
+    ${b.length ? `<p>The office didn't accept these changes. Either it's something your role can't change, or it's been signed off.</p>
+      <ul style="margin:8px 0 14px 18px">${b.map(x => `<li>${esc(x.words)}</li>`).join("")}</ul>` : ""}`,
+    b.length ? `<button class="btn line" data-useoffice>Go back to the office's copy</button>` : "");
+  const o = w.querySelector("[data-useoffice]");
+  if(o) o.onclick = async () => { o.disabled = true; try{ for(const x of b) await cloudTakeOffice(x); w.remove(); toast("Back in step with the office"); }catch(e){ o.disabled = false; toast("Couldn't reach the office — " + cloudWords(e)); } render(); };
+}
+async function cloudTakeOffice(x){
+  const c = syncCfg(), name = Object.keys(c.jobs).find(n => c.jobs[n] === x.jobId);
+  const { data, error } = await cloudClient().from("job_items").select("kind, item_id, data, deleted, client_stamp, updated_at, created_by")
+    .eq("job_id", x.jobId).eq("kind", x.kind).eq("item_id", x.id).limit(1);
+  if(error) throw error;
+  DB[x.kind] = (DB[x.kind] || []).filter(i => !(i && String(i.id) === x.id && i.job === name));
+  delete c.known[x.key]; delete c.rejected[x.key];
+  c.refused = (c.refused || []).filter(i => i.key !== x.key);
+  if(data && data[0] && name) await cloudApply(data[0], name, x.jobId);
+  cloudPersist();
+}
+document.addEventListener("click", e => { if(e.target.closest && e.target.closest("[data-synctrouble]")) syncTroubleOpen(); });
+
+/* Two managers can each add the same late entry to a signed HAVs sheet. The first one
+   in stands; the other phone takes the office's copy (anything missing is added again
+   on the next sync), and nobody is told off for it. */
+async function cloudHavsBehind(b){
+  const r = b.row;
+  if(r.kind !== "records" || !r.data || r.data.form !== "havs" || r.data.status !== "submitted") return false;
+  const { data } = await cloudClient().from("job_items").select("data").eq("job_id", r.job_id).eq("kind", r.kind).eq("item_id", r.item_id).limit(1);
+  if(!data || !data[0] || !data[0].data || data[0].data.status !== "submitted") return false;
+  await cloudTakeOffice({ key:b.key, jobId:r.job_id, kind:r.kind, id:r.item_id });
+  return true;
+}
+async function cloudForgetJob(name, jobId, taken){
   const c = syncCfg();
+  /* anything not sent yet is put to one side, never thrown away */
+  const kept = [];
+  for(const kind of CLOUD_KINDS){
+    if(kind === "signs" || kind === "havslog") continue;
+    for(const it of (DB[kind] || [])){
+      if(!it || it.job !== name || it.id == null || !canSaveKind(kind)) continue;
+      if(cloudPrint(await cloudPrepare(it, jobId, sitehubAuth.user.companyId, [])) !== c.known[jobId + "|" + kind + "|" + it.id]) kept.push({ job:name, jobId, kind, item:it, at:Date.now() });
+    }
+  }
+  if(kept.length) DB.unsent = (DB.unsent || []).filter(x => !kept.some(k => k.kind === x.kind && k.item.id === x.item.id)).concat(kept);
   DB.config.jobs = (DB.config.jobs || []).filter(n => n !== name);
   ["jobInfo","jobWeek","jobHours","jobStart","jobForms"].forEach(k => { if(DB[k]) delete DB[k][name]; });
   CLOUD_KINDS.forEach(k => { if(Array.isArray(DB[k])) DB[k] = DB[k].filter(x => !x || x.job !== name); });
@@ -18395,7 +18543,10 @@ function cloudForgetJob(name, jobId){
   if(c.cursor) delete c.cursor[jobId];
   delete c.jobs[name];
   if(DB.job === name) DB.job = (DB.config.jobs || [])[0] || DB.job;
-  if(typeof toast === "function") setTimeout(() => toast(name + " was deleted in the office, so it's been taken off this phone.", 5000), 400);
+  setTimeout(() => {
+    if(kept.length) syncTroubleOpen();
+    else toast(taken ? "You've been taken off " + name + ", so it's gone from this phone." : name + " was deleted in the office, so it's been taken off this phone.", 5000);
+  }, 400);
 }
 function cloudLocalHasJob(name){
   if(DB.jobInfo && DB.jobInfo[name]) return true;
@@ -18424,7 +18575,14 @@ async function cloudJobs(){
      rather than putting it back */
   const gone = new Set((data || []).filter(j => j.status === "deleted").map(j => j.id));
   const before = Object.assign({}, c.jobs || {});          /* the jobs this phone has already had from the office */
-  Object.keys(c.jobs || {}).forEach(name => { if(gone.has(c.jobs[name])) cloudForgetJob(name, c.jobs[name]); });
+  for(const name of Object.keys(c.jobs || {})) if(gone.has(c.jobs[name])) await cloudForgetJob(name, c.jobs[name]);
+  /* Renamed in the office? Matched on the name alone, it looked like one job had gone
+     and a new one had appeared, and the old one's records were taken off for everyone. */
+  for(const j of (data || [])){
+    if(gone.has(j.id)) continue;
+    const old = Object.keys(before).find(n => before[n] === j.id);
+    if(old && old !== j.name && !before[j.name]){ await cloudRenameJob(old, j.name, j.id); delete before[old]; before[j.name] = j.id; }
+  }
   const remote = (data || []).filter(j => !gone.has(j.id));
   /* A job this phone had from the office that the office no longer has at all
      (deleted outright, or taken off this person) goes too: off the list, the
@@ -18432,8 +18590,8 @@ async function cloudJobs(){
      empty, which is more likely a hiccup than every job going at once. */
   if(remote.length){
     const live = new Set(remote.map(j => j.id));
-    Object.keys(before).forEach(name => { const id = before[name];
-      if(id && !gone.has(id) && !live.has(id) && (c.jobs || {})[name] === id) cloudForgetJob(name, id); });
+    for(const name of Object.keys(before)){ const id = before[name];
+      if(id && !gone.has(id) && !live.has(id) && (c.jobs || {})[name] === id) await cloudForgetJob(name, id, true); }
   }
   const find = n => remote.find(j => j.name.trim().toLowerCase() === String(n).trim().toLowerCase());
 
@@ -18457,6 +18615,17 @@ async function cloudJobs(){
     if(!Object.values(map).includes(j.id)) map[j.name] = j.id;
   });
   c.jobs = map;
+  /* back on a job they'd been taken off: work that was waiting goes back in, to be sent */
+  if((DB.unsent || []).length){
+    DB.unsent = DB.unsent.filter(x => {
+      const name = Object.keys(map).find(n => map[n] === x.jobId);
+      if(!name) return true;
+      x.item.job = name;
+      const list = DB[x.kind] = DB[x.kind] || [];
+      if(!list.some(i => i && i.id === x.item.id)) list.push(x.item);
+      return false;
+    });
+  }
 
   /* the job list on this device: everything synced, plus anything with work
      on it here that has not got a home in the cloud yet */
@@ -18497,8 +18666,21 @@ function cloudCounters(){
   return { counters: DB.counters || {}, counter: DB.counter || 0, voCounter: DB.voCounter || 0 };
 }
 
+/* A different person, or the same one with a different role, can see different things.
+   The next sync starts from the beginning, or a newly promoted site manager would
+   never get the diaries they weren't allowed to see before. */
+function cloudCheckWho(){
+  const u = sitehubAuth.user, c = syncCfg();
+  if(!u || !u.perms) return;
+  const who = u.id + "|" + (u.role || "") + "|" + cloudPrint(u.perms);
+  if(c.who === who) return;
+  if(String(c.who || "").split("|")[0] !== u.id) c.mine = {};
+  c.cursor = {}; c.rejected = {}; c.refused = []; c.who = who;
+}
 async function cloudApply(row, name, jobId){
   const c = syncCfg(), key = jobId + "|" + row.kind + "|" + row.item_id;
+  /* whose it is, so someone can finish their own draft on a new phone */
+  if(row.created_by !== undefined){ if(row.created_by === sitehubAuth.user.id) c.mine[key] = 1; else delete c.mine[key]; }
 
   if(row.kind === "_counters"){
     const d = row.data || {};
@@ -18615,7 +18797,7 @@ async function cloudPullJob(name, jobId){
   const rows = [];
   for(;;){
     let q = cl.from("job_items")
-      .select("kind, item_id, data, deleted, client_stamp, updated_at")
+      .select("kind, item_id, data, deleted, client_stamp, updated_at, created_by")
       .eq("job_id", jobId).order("updated_at", { ascending:true }).limit(200);
     if(since){
       /* a little overlap the first time round, in case two saves crossed */
@@ -18743,10 +18925,13 @@ function mergeHavsLogs(job){
   const dismissed = new Set(DB.havsDismiss || []);
   if(dismissed.size) havsDismissFlush();
   (DB.havslog || []).filter(x => x && x.job === job && x.date && x.tool && x.minutes && !dismissed.has(x.id)).forEach(x => {
-    let rec = (DB.records || []).find(r => r.form === "havs" && r.job === job && r.date === x.date);
-    if(rec && ((rec.data && rec.data.entries) || []).some(e => e && e.logId === x.id)) return;
+    const day = (DB.records || []).filter(r => r.form === "havs" && r.job === job && r.date === x.date);
+    if(day.some(r => ((r.data && r.data.entries) || []).some(e => e && e.logId === x.id))) return;     /* on a sheet already */
+    let rec = day.find(r => r.status !== "submitted") || day[0];
     if(!rec){
-      rec = { id:"rec_" + Date.now() + "_" + n, job, date:x.date, ref:null, form:"havs", plantId:null, excRef:null,
+      /* the same id on every manager's phone, so two phones make one sheet, not two
+         (which counted the exposure twice) */
+      rec = { id:"rec_hv_" + x.date.replace(/-/g, "") + "_" + String((syncCfg().jobs || {})[job] || job).slice(0, 8), job, date:x.date, ref:null, form:"havs", plantId:null, excRef:null,
         status:"draft", createdAt:Date.now(), by:"From operatives' phones", data:{ entries:[] } };
       DB.records.push(rec);
     }
@@ -18780,6 +18965,8 @@ async function cloudPushAll(progress){
   const rows = [], present = new Set(), restore = [];
   const add = (row, key, print, mod, isNew) => rows.push({ row, key, print, mod, isNew });
   let blocked = 0;
+  const refused = [];
+  const refuse = (jobId, kind, it, key) => { blocked++; refused.push({ key, jobId, kind, id:String(it.id), words:itemWords(kind, it) }); };
 
   for(const name in c.jobs){
     const jobId = c.jobs[name];
@@ -18793,9 +18980,9 @@ async function cloudPushAll(progress){
         const data = await cloudPrepare(it, jobId, companyId, uploads);
         const print = cloudPrint(data);
         if(c.known[key] === print) continue;
-        if(c.rejected[key] === print){ blocked++; continue; }
+        if(c.rejected[key] === print){ refuse(jobId, kind, it, key); continue; }
         const isNew = c.known[key] === undefined;
-        if(!cloudAllowed(kind, it, isNew ? "create" : "edit", key)){ blocked++; continue; }
+        if(!cloudAllowed(kind, it, isNew ? "create" : "edit", key)){ refuse(jobId, kind, it, key); continue; }
         for(const [path, v] of uploads) await cloudUpload(path, v);
         add({ job_id:jobId, kind, item_id:String(it.id), data, deleted:false, client_stamp:cloudStamp(it) }, key, print, cloudModule(kind, it), isNew);
       }
@@ -18812,14 +18999,21 @@ async function cloudPushAll(progress){
     if(c.known[ck] !== cp) add({ job_id:jobId, kind:"_counters", item_id:"all", data:cnt, deleted:false, client_stamp:Date.now() }, ck, cp);
   }
 
-  /* gone from this device since it was last in step: gone for everyone */
+  /* gone from this device since it was last in step: gone for everyone. Nobody takes
+     off more than a handful at once by hand, so a big batch from one job means
+     something has gone wrong here, and they're brought back instead. */
+  const goneBy = {};
+  Object.keys(c.known).forEach(key => {
+    if(present.has(key) || !jobIds.has(key.slice(0, key.indexOf("|"))) || /\|(_\w*|signs|havslog)\|/.test(key)) return;
+    const j = key.slice(0, key.indexOf("|")); goneBy[j] = (goneBy[j] || 0) + 1;
+  });
   Object.keys(c.known).forEach(key => {
     if(present.has(key)) return;
     const a = key.indexOf("|"), b = key.indexOf("|", a + 1);
     const jobId = key.slice(0, a), kind = key.slice(a + 1, b), id = key.slice(b + 1);
     if(kind.charAt(0) === "_" || !jobIds.has(jobId)) return;
     if(kind === "signs" || kind === "havslog") return;
-    if(!cloudAllowed(kind, null, "delete", key)){ restore.push(key); return; }
+    if(goneBy[jobId] > 15 || !cloudAllowed(kind, null, "delete", key)){ restore.push(key); return; }
     add({ job_id:jobId, kind, item_id:id, data:{}, deleted:true, client_stamp:Date.now() }, key, null);
   });
 
@@ -18840,8 +19034,10 @@ async function cloudPushAll(progress){
         const r = await cl.from("job_items").upsert([b.row], { onConflict:"job_id,kind,item_id" });
         if(!r.error){ done(b); continue; }
         if(!/row-level security|permission|42501/i.test(String(r.error.message) + String(r.error.code))) throw r.error;
-        blocked++;
-        if(b.row.deleted) restore.push(b.key); else c.rejected[b.key] = b.print;
+        if(b.row.deleted){ blocked++; restore.push(b.key); }
+        else if(await cloudHavsBehind(b)) cloudChanged++;
+        else{ c.rejected[b.key] = b.print;
+          if(b.row.kind.charAt(0) === "_") blocked++; else refuse(b.row.job_id, b.row.kind, Object.assign({ id:b.row.item_id }, b.row.data), b.key); }
       }
     }
     cloudPersist();
@@ -18854,13 +19050,13 @@ async function cloudPushAll(progress){
     const jobId = key.slice(0, a), kind = key.slice(a + 1, b), id = key.slice(b + 1);
     delete c.known[key];
     const name = Object.keys(c.jobs).find(n => c.jobs[n] === jobId);
-    const r = await cl.from("job_items").select("kind, item_id, data, deleted, client_stamp, updated_at")
+    const r = await cl.from("job_items").select("kind, item_id, data, deleted, client_stamp, updated_at, created_by")
       .eq("job_id", jobId).eq("kind", kind).eq("item_id", id).limit(1);
     if(!r.error && r.data && r.data[0] && name) await cloudApply(r.data[0], name, jobId);
   }
   if(restore.length){ cloudPersist(); cloudChanged += restore.length; }
 
-  c.blocked = blocked;
+  c.blocked = blocked; c.refused = refused;
   return rows.length - rows.filter(b => c.rejected[b.key] === b.print).length;
 }
 
@@ -18889,6 +19085,7 @@ function syncPull(quiet){
   return cloudRun(async () => {
     const c = syncCfg();
     try{
+      cloudCheckWho();
       await cloudJobs();
       await cloudLoadKinds();
       let n = 0;
@@ -18908,6 +19105,7 @@ function syncPush(quiet){
   return cloudRun(async () => {
     const c = syncCfg();
     try{
+      cloudCheckWho();
       await cloudJobs();
       await cloudLoadKinds();
       cloudChanged = 0;
@@ -19707,6 +19905,7 @@ function opHomeView(){
       </div>
       <div class="week">${weekDays(ws).map(ring).join("")}</div>
     </div>
+    ${(x => x ? `<div style="margin:0 var(--s5)">${x}</div>` : "")(syncTroubleCard())}
     ${jobs.length > 1 ? `<div class="f" style="margin:0 var(--s5) 14px"><label for="opjob">Job</label>
         <select class="in" id="opjob" data-opjob>${jobs.map(j => `<option ${j === DB.job ? "selected" : ""}>${esc(j)}</option>`).join("")}</select></div>` : ""}
     ${isToday ? "" : `<div class="opback"><b>${esc(longDate(sel))}</b><button class="btn line sm" style="margin:0;flex:none;width:auto" data-day="${t}">Back to today</button></div>`}
@@ -20463,9 +20662,18 @@ async function checkForUpdate(){
   if(Date.now() - updateChecked < 60000) return;
   updateChecked = Date.now();
   try{
+    /* a one-line question first: the page is over a megabyte, and it was being
+       downloaded in full every time the app came to the front */
+    let tag = "";
+    try{
+      const h = await fetch(location.pathname + "?u=" + Date.now(), { method:"HEAD", cache:"no-store" });
+      tag = h.ok && h.headers.get("etag") || "";
+      if(tag && localStorage.getItem("sitehub.pageTag") === APP_BUILD + "|" + tag) return;
+    }catch(e){}
     const r = await fetch(location.pathname + "?u=" + Date.now(), { cache:"no-store" });
     if(!r.ok) return;
     const m = (await r.text()).match(/const APP_BUILD = "([^"]+)"/);
+    if(m && m[1] === APP_BUILD && tag) try{ localStorage.setItem("sitehub.pageTag", APP_BUILD + "|" + tag); }catch(e){}
     if(!m || m[1] === APP_BUILD) return;
     let tried = ""; try{ tried = sessionStorage.getItem("sitehub.updateTried") || ""; }catch(e){}
     if(tried === m[1]) return;                       /* already tried this one: don't loop */
