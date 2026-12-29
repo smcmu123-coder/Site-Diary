@@ -1,4 +1,4 @@
-import asyncio, json
+import asyncio, json, datetime
 from playwright.async_api import async_playwright
 SIG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 def check(n, ok, d=""): print(("PASS " if ok else "FAIL ")+n+("  — "+str(d) if d!="" else ""))
@@ -6,6 +6,8 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
+        # a fixed Wednesday, so the day before is never a bank holiday
+        await ctx.clock.set_fixed_time(datetime.datetime(2026, 12, 16, 10, 0))
         pg = await ctx.new_page(); errs=[]
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
